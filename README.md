@@ -21,6 +21,8 @@ Abre http://127.0.0.1:4173 y entra en **Administrar cuentas** con el usuario `ad
 
 SQLite conserva los datos locales en `directorio.sqlite`. En Render se usa PostgreSQL externo mediante `DATABASE_URL`; la base no está integrada en el repositorio. Define `SECRET_KEY` para conservar sesiones entre reinicios.
 
+La interfaz es HTML, CSS y JavaScript estáticos servidos por Flask. No requiere Node, npm, Sass ni un paso de compilación para ejecutarse; `assets/css/main.css` es la hoja de estilos fuente.
+
 ## Cómo comprobar la consigna
 
 1. Crea una cuenta y selecciona **Finanzas**. El selector de cargos carga los perfiles financieros. Cambia a **Tecnología** y selecciona **Analista de sistemas**.

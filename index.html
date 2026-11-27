@@ -3,85 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#153c34">
-  <meta name="description" content="Directorio360: panel de comparación y revisión de cuentas de un directorio organizacional.">
-  <title>Directorio360 · Comparaciones</title>
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/css/main.css">
-  <script type="application/json" id="directory-data">{{ directory_accounts|tojson }}</script><script src="assets/js/app.js" defer></script>
+  <meta name="theme-color" content="#103d35">
+  <meta name="description" content="Directorio360: evaluación de perfiles y accesos de cuentas organizacionales.">
+  <title>Directorio360 · Control de identidades</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <script type="application/json" id="directory-data">{{ directory_accounts|tojson }}</script>
+  <script src="/assets/js/app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
-  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></symbol>
-    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m3 10v-3a6 6 0 0 0-2-4"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-10m-7 0h7v7"/></symbol>
   </svg>
-  <div class="workspace">
-    <aside class="sidebar" id="navegacion" aria-label="Navegación principal">
-      <a class="brand" href="#resumen" aria-label="Directorio360, inicio"><span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span><span>directorio<span class="brand__suffix">360</span><small>IDENTIDADES EN EQUILIBRIO</small></span></a>
-      <div class="sidebar__workspace"><span class="sidebar__workspace-icon">D</span><span>Directorio organizacional<small>Gestión de cuentas</small></span><span class="sidebar__workspace-dot" aria-hidden="true"></span></div>
-      <p class="sidebar__label">ESPACIO DE TRABAJO</p>
-      <nav class="navigation">
-        <a class="navigation__item" href="#resumen"><svg class="icon"><use href="#i-grid"/></svg>Vista general</a>
-        <a class="navigation__item navigation__item--active" href="#comparaciones" aria-current="location"><svg class="icon"><use href="#i-compare"/></svg>Comparaciones<span class="navigation__count" id="nav-count">4</span></a>
-        <a class="navigation__item" href="/admin"><svg class="icon"><use href="#i-shield"/></svg>Administrar cuentas</a><a class="navigation__item" href="#cuentas"><svg class="icon"><use href="#i-users"/></svg>Directorio de cuentas</a>
-        <a class="navigation__item" href="#actividad"><svg class="icon"><use href="#i-clock"/></svg>Actividad reciente</a>
-      </nav>
-      <div class="sidebar__note"><svg class="icon"><use href="#i-shield"/></svg><p>Una revisión a tiempo<br><strong>hace la diferencia.</strong></p><span>Compara. Revisa. Decide.</span><div class="sidebar__note-orbit" aria-hidden="true"></div></div>
-      <div class="sidebar__footer"><span class="avatar avatar--self">SP</span><span>Steven Pacheco<small>Administrador del espacio</small></span><span class="sidebar__online" title="Administrador"></span></div>
-    </aside>
-    <button class="nav-scrim" type="button" aria-label="Cerrar navegación" tabindex="-1" hidden></button>
-    <main class="main" id="contenido">
-      <header class="topbar">
-        <div class="topbar__location"><button class="icon-button topbar__menu" id="menu-button" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="navegacion"><svg class="icon"><use href="#i-menu"/></svg></button><span>Espacio de trabajo</span><svg class="icon"><use href="#i-chevron"/></svg><strong>Comparaciones</strong></div>
-        <div class="topbar__meta"><span class="avatar avatar--small">SP</span></div>
-      </header>
-      <div class="main__content">
-        <section class="overview" id="resumen" aria-labelledby="page-title">
-          <div class="overview__heading"><div><p class="eyebrow"><span></span>CONTROL DE IDENTIDADES</p><h1 id="page-title">Tu directorio, <em>en orden.</em></h1><p class="overview__description">Lo que esperas. Lo que existe. Y lo que puedes mejorar.</p></div><button class="button button--dark" id="compare-button" type="button"><svg class="icon"><use href="#i-plus"/></svg>Nueva comparación</button></div>
-          <div class="metrics" aria-label="Resumen de las cuentas del directorio">
-            <article class="metric"><div class="metric__icon"><svg class="icon"><use href="#i-users"/></svg></div><div class="metric__body"><p>Cuentas en el ámbito</p><strong id="metric-accounts">06</strong><span>Ventas · Tecnología · Finanzas</span></div><span class="metric__tag">3 áreas</span></article>
-            <article class="metric"><div class="metric__icon metric__icon--warm"><svg class="icon"><use href="#i-compare"/></svg></div><div class="metric__body"><p>Cuentas por revisar</p><strong id="metric-drift">04</strong><span id="metric-drift-detail">10 diferencias detectadas</span></div><span class="metric__signal" aria-hidden="true"></span></article>
-            <article class="metric metric--compliance"><div class="metric__body"><p>Criterios coincidentes</p><strong id="metric-percent">72<span>%</span></strong><span id="metric-match-detail">26 de 36 criterios evaluados</span></div><div class="mini-ring" id="mini-ring" style="--progress:72" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></div></article>
-          </div>
-        </section>
-        <div class="content-grid" id="comparaciones">
-          <section class="comparison panel" aria-labelledby="comparison-title">
-            <div class="panel__heading"><div><p class="eyebrow eyebrow--muted">COMPARACIÓN ACTIVA</p><h2 id="comparison-title">De la diferencia a la decisión</h2></div><span class="pill pill--neutral">CMP <span id="comparison-number">001</span></span></div>
-            <div class="account-summary"><span class="avatar avatar--account" id="selected-initials">ML</span><div class="account-summary__person"><h3 id="selected-name">María López</h3><p><span id="selected-username">mlopez</span><span class="account-summary__separator">/</span><span id="selected-area">Ventas</span></p></div><div class="account-summary__profile"><span>PERFIL ESPERADO</span><strong id="selected-profile">Ventas <span>v3</span></strong></div></div>
-            <div class="comparison__status"><span><span class="status-dot"></span>Lectura completa</span><span id="comparison-time">Datos del directorio</span></div>
-            <div class="comparison__tabs" role="group" aria-label="Filtrar criterios de comparación"><button type="button" class="comparison__tab comparison__tab--active" data-criteria="all" aria-pressed="true">Todos los criterios <span id="criteria-total">6</span></button><button type="button" class="comparison__tab" data-criteria="differences" aria-pressed="false">Solo diferencias <span id="criteria-differences">4</span></button></div>
-            <p class="comparison__scroll-hint">Desliza la tabla para ver todos los campos <span aria-hidden="true">→</span></p>
-            <div class="comparison__table-wrap" tabindex="0" role="region" aria-label="Tabla de criterios, desplazable en pantallas pequeñas"><table class="comparison-table"><caption class="sr-only">Comparación entre el perfil esperado y el estado observado de la cuenta seleccionada</caption><thead><tr><th scope="col">CRITERIO</th><th scope="col">ESPERADO</th><th scope="col">OBSERVADO</th><th scope="col">RESULTADO</th></tr></thead><tbody id="criteria-body"></tbody></table></div>
-            <div class="comparison__footer"><p><svg class="icon"><use href="#i-info"/></svg>Comparar te informa. Tú decides el siguiente paso.</p><button class="text-button" id="export-button" type="button"><svg class="icon"><use href="#i-download"/></svg>Exportar CSV</button></div>
-          </section>
-          <aside class="insights" aria-label="Diagnóstico y revisión">
-            <section class="health-card" aria-labelledby="health-title"><div class="health-card__top"><span class="eyebrow">EL ESTADO DE ESTA CUENTA</span><svg class="icon"><use href="#i-trend"/></svg></div><p class="health-card__risk" id="risk-level">Evaluando riesgo</p><p class="health-card__alert" id="risk-alert"></p><div class="health-card__score"><strong id="account-score">33<span>%</span></strong><span>de coincidencia<br>con su perfil</span></div><div class="health-card__bar" aria-hidden="true"><span id="health-bar" style="width:33.33%"></span></div><div class="health-card__legend"><span><i></i><b id="account-matches">2</b> coinciden</span><span><i></i><b id="account-differences">4</b> difieren</span></div><p id="health-title">Un panorama claro.<br>Una mejor decisión.</p><div class="health-card__decoration" aria-hidden="true"></div></section>
-            <section class="review-card panel" aria-labelledby="review-title"><span class="review-card__icon"><svg class="icon"><use href="#i-shield"/></svg></span><span class="pill pill--warm" id="review-count">4 por revisar</span><h2 id="review-title">Los cambios empiezan<br>con una revisión.</h2><p>Revisa las diferencias y previsualiza cómo quedaría la cuenta.</p><button class="button button--light" id="review-button" type="button">Revisar diferencias<svg class="icon"><use href="#i-arrow"/></svg></button><small>Vista previa guardada en este navegador</small></section>
-          </aside>
-        </div>
-        <div class="bottom-grid">
-          <section class="directory panel" id="cuentas" aria-labelledby="directory-title"><div class="panel__heading"><div><h2 id="directory-title">Las personas detrás del directorio</h2><p>Selecciona una cuenta para explorar sus criterios.</p></div><span class="pill pill--neutral">{{ directory_accounts|length }} cuentas</span></div><div class="directory__toolbar"><label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="account-search" type="search" placeholder="Buscar nombre o usuario…" autocomplete="off" aria-label="Buscar cuenta por nombre o usuario"></label><label class="directory__filter"><span class="sr-only">Filtrar cuentas por estado</span><select id="account-filter"><option value="all">Todos los estados</option><option value="differences">Con diferencias</option><option value="match">Coincidentes</option></select></label></div><div class="directory__accounts" id="accounts-list"></div><p class="directory__empty" id="accounts-empty" hidden>No encontramos cuentas con esos criterios.</p><div class="directory__footer"><span id="accounts-count" role="status">Cargando cuentas…</span><button class="text-button" id="reset-button" type="button">Restablecer vista<svg class="icon"><use href="#i-compare"/></svg></button></div></section>
-          <section class="activity panel" id="actividad" aria-labelledby="activity-title"><div class="panel__heading"><div><h2 id="activity-title">Cada paso cuenta</h2><p>Actividad de esta sesión</p></div><svg class="icon"><use href="#i-clock"/></svg></div><ol class="timeline" id="activity-list"></ol><div class="activity__footer"><span class="status-dot"></span>Historial guardado en este navegador.</div></section>
-        </div>
-        <footer class="page-footer"><span>Directorio360<span class="page-footer__dot">·</span>Claridad para administrar.</span></footer>
+
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <a class="brand" href="#inicio" aria-label="Directorio360, inicio"><span class="brand__mark" aria-hidden="true">D</span><span>directorio<strong>360</strong></span></a>
+      <nav class="site-nav" aria-label="Principal"><a href="#comparaciones">Comparación</a><a href="#cuentas">Cuentas</a><a class="site-nav__admin" href="/admin">Administración <svg class="icon"><use href="#i-arrow"/></svg></a></nav>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="hero" id="inicio" aria-labelledby="page-title">
+      <div class="wrap hero__inner">
+        <div class="hero__copy"><p class="eyebrow eyebrow--light"><span class="signal"></span> CONTROL DE IDENTIDADES</p><h1 id="page-title">Cada acceso,<br><em>bajo control.</em></h1><p>Compara el perfil asignado con lo que existe en el directorio. Identifica diferencias y decide qué revisar primero.</p><a class="button button--light" href="#comparaciones">Explorar comparación <svg class="icon"><use href="#i-arrow"/></svg></a></div>
+        <div class="hero__graphic" aria-hidden="true"><span class="orbit orbit--one"></span><span class="orbit orbit--two"></span><span class="hero__core"><svg class="icon"><use href="#i-shield"/></svg></span><span class="hero__point hero__point--a"></span><span class="hero__point hero__point--b"></span><span class="hero__point hero__point--c"></span></div>
       </div>
-    </main>
-  </div>
-  <dialog class="review-dialog" id="review-dialog" aria-labelledby="dialog-title"><div class="review-dialog__header"><span class="eyebrow">REVISIÓN DE DIFERENCIAS</span><button class="icon-button" id="close-dialog" type="button" aria-label="Cerrar revisión"><svg class="icon"><use href="#i-close"/></svg></button></div><h2 id="dialog-title">Una diferencia a la vez.</h2><p class="review-dialog__description" id="dialog-account"></p><form id="review-form"><fieldset id="review-options"><legend class="sr-only">Selecciona una diferencia para corregir</legend></fieldset><label class="review-dialog__label" for="justification">Motivo de la revisión</label><textarea id="justification" name="justification" minlength="10" maxlength="240" rows="3" required placeholder="Explica el motivo de esta solicitud (mínimo 10 caracteres)."></textarea><p class="review-dialog__notice"><svg class="icon"><use href="#i-info"/></svg>La vista previa se guarda en este navegador. Para actualizar la cuenta, utiliza Administración.</p><div class="review-dialog__actions"><button class="button button--light" id="cancel-dialog" type="button">Cancelar</button><button class="button button--dark" type="submit">Previsualizar corrección<svg class="icon"><use href="#i-check"/></svg></button></div></form></dialog>
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden><svg class="icon"><use href="#i-check"/></svg><span></span></div>
+    </section>
+
+    <div class="wrap dashboard">
+      <section class="summary" aria-label="Resumen del directorio">
+        <div class="section-heading"><div><p class="eyebrow">PANORAMA GENERAL</p><h2>Estado del directorio</h2></div><button class="button button--dark" id="compare-button" type="button"><svg class="icon"><use href="#i-compare"/></svg>Actualizar análisis</button></div>
+        <div class="metrics">
+          <article class="metric"><span class="metric__label">CUENTAS EVALUADAS</span><strong id="metric-accounts">—</strong><small>Perfiles del directorio</small></article>
+          <article class="metric"><span class="metric__label">REQUIEREN REVISIÓN</span><strong id="metric-drift">—</strong><small id="metric-drift-detail">Diferencias detectadas</small></article>
+          <article class="metric metric--accent"><span class="metric__label">CRITERIOS COINCIDENTES</span><strong id="metric-percent">—</strong><small id="metric-match-detail">Criterios evaluados</small><span id="mini-ring" aria-hidden="true"></span></article>
+        </div>
+      </section>
+
+      <div class="analysis-grid" id="comparaciones">
+        <section class="panel comparison" aria-labelledby="comparison-title">
+          <div class="panel__heading"><div><p class="eyebrow">ANÁLISIS DE PERFIL</p><h2 id="comparison-title">Comparación de cuenta</h2></div><span class="analysis-id">CMP <span id="comparison-number">001</span></span></div>
+          <div class="account-summary"><span class="avatar" id="selected-initials">—</span><div><h3 id="selected-name">Cargando…</h3><p><span id="selected-username"></span> · <span id="selected-area"></span></p></div><div class="account-summary__profile"><small>PERFIL ESPERADO</small><strong id="selected-profile"></strong></div></div>
+          <div class="comparison__meta"><span><span class="signal"></span> Evaluación completa</span><span id="comparison-time">Datos del directorio</span></div>
+          <div class="comparison__tabs" role="group" aria-label="Filtrar criterios"><button class="active" type="button" data-criteria="all" aria-pressed="true">Todos <span id="criteria-total">6</span></button><button type="button" data-criteria="differences" aria-pressed="false">Diferencias <span id="criteria-differences">0</span></button></div>
+          <p class="table-hint">Desliza la tabla para ver las cuatro columnas →</p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Criterios de comparación"><table class="comparison-table"><caption class="sr-only">Perfil esperado y estado observado</caption><thead><tr><th scope="col">Criterio</th><th scope="col">Esperado</th><th scope="col">Observado</th><th scope="col">Diagnóstico</th></tr></thead><tbody id="criteria-body"></tbody></table></div>
+          <div class="panel__footer"><span>Las correcciones se aplican desde Administración.</span><button class="text-button" id="export-button" type="button"><svg class="icon"><use href="#i-download"/></svg>Exportar CSV</button></div>
+        </section>
+
+        <aside class="diagnosis" aria-label="Diagnóstico de la cuenta">
+          <section class="diagnosis__card" aria-labelledby="risk-level"><p class="eyebrow eyebrow--light">PRIORIDAD DE REVISIÓN</p><h2 id="risk-level">Evaluando riesgo</h2><p id="risk-alert"></p><div class="diagnosis__score"><strong id="account-score">—</strong><span>de coincidencia<br>con el perfil</span></div><div class="progress" aria-hidden="true"><span id="health-bar"></span></div><div class="diagnosis__counts"><span><b id="account-matches">0</b> coinciden</span><span><b id="account-differences">0</b> difieren</span></div></section>
+          <section class="panel review-card"><span class="review-card__icon"><svg class="icon"><use href="#i-shield"/></svg></span><p class="eyebrow">SIGUIENTE PASO</p><h2>Revisa lo que importa.</h2><p>Consulta cada diferencia y prepara una corrección para el administrador.</p><span class="review-card__count" id="review-count">0 por revisar</span><button class="button button--dark" id="review-button" type="button">Revisar diferencias <svg class="icon"><use href="#i-arrow"/></svg></button><small>La vista previa se guarda en este navegador.</small></section>
+        </aside>
+      </div>
+
+      <section class="panel directory" id="cuentas" aria-labelledby="directory-title"><div class="panel__heading"><div><p class="eyebrow">DIRECTORIO</p><h2 id="directory-title">Cuentas y perfiles</h2></div><span class="directory__total">{{ directory_accounts|length }} cuentas</span></div><div class="directory__toolbar"><label class="sr-only" for="account-search">Buscar cuenta</label><input id="account-search" type="search" placeholder="Buscar por nombre o usuario" autocomplete="off"><label class="sr-only" for="account-filter">Filtrar cuentas</label><select id="account-filter"><option value="all">Todos los estados</option><option value="differences">Con diferencias</option><option value="match">Sin diferencias</option></select></div><div class="directory__list" id="accounts-list"></div><p id="accounts-empty" hidden>No hay cuentas con ese criterio.</p><div class="panel__footer"><span id="accounts-count" role="status"></span><button class="text-button" id="reset-button" type="button">Restablecer vista</button></div></section>
+      <footer class="site-footer">Directorio360 <span>·</span> Perfiles claros. Accesos responsables.</footer>
+    </div>
+  </main>
+
+  <dialog class="review-dialog" id="review-dialog" aria-labelledby="dialog-title"><div class="review-dialog__head"><p class="eyebrow">REVISIÓN DE DIFERENCIAS</p><button id="close-dialog" type="button" aria-label="Cerrar revisión"><svg class="icon"><use href="#i-close"/></svg></button></div><h2 id="dialog-title">Preparar corrección</h2><p id="dialog-account"></p><form id="review-form"><fieldset id="review-options"><legend class="sr-only">Selecciona una diferencia</legend></fieldset><label for="justification">Motivo de la revisión</label><textarea id="justification" name="justification" minlength="10" maxlength="240" rows="3" required placeholder="Describe por qué debería corregirse este acceso"></textarea><p class="review-dialog__notice">Esta es una vista previa local. Actualiza la cuenta desde Administración para guardar el cambio.</p><div class="review-dialog__actions"><button id="cancel-dialog" type="button">Cancelar</button><button class="button button--dark" type="submit">Previsualizar corrección</button></div></form></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span></span></div>
 </body>
 </html>

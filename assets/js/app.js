@@ -2,7 +2,7 @@
 
 // Los datos de las cuentas proceden del servidor.
 const accounts = JSON.parse(document.querySelector("#directory-data").textContent);
-const storageKey = 'directorio360-mvc-v2';
+const storageKey = 'directorio360-preview-v3';
 const directorySnapshot = JSON.stringify(accounts);
 const validFields = new Set(['department', 'title', 'enabled', 'area-group', 'access-group', 'extra-group']);
 const $ = (selector) => document.querySelector(selector);
@@ -15,13 +15,11 @@ let saved;
 try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch { saved = {}; }
 if (!saved || typeof saved !== 'object' || saved.directorySnapshot !== directorySnapshot) saved = {};
 let corrections = Array.isArray(saved.corrections) ? saved.corrections.filter((item) => item && accounts.some((account) => account.id === item.account) && validFields.has(item.field)) : [];
-let events = Array.isArray(saved.events) ? saved.events.filter((event) => event && typeof event.title === 'string' && typeof event.detail === 'string' && typeof event.time === 'string').slice(0, 4) : [];
 const firstId = accounts.find(a => a.id === 'mlopez')?.id || accounts[0]?.id;
 let selectedId = firstId;
 let criteriaFilter = 'all';
 let comparisonNumber = 1;
 let toastTimer;
-let isComparing = false;
 let lastFocusedElement;
 
 function getCriteria(account) {
@@ -41,9 +39,10 @@ function getRisk(account, rows) {
   const residual = ['area-group', 'access-group', 'extra-group'].some((id) => rows.find((row) => row.id === id)?.observed === 'Miembro');
   return inactive && residual ? 'crítica' : highest;
 }
+const riskLabel = { media: 'medio', alta: 'alto', 'crítica': 'crítico' };
 
 function saveState() {
-  try { localStorage.setItem(storageKey, JSON.stringify({ corrections, events, directorySnapshot })); }
+  try { localStorage.setItem(storageKey, JSON.stringify({ corrections, directorySnapshot })); }
   catch { showToast('El navegador no permite guardar. Los cambios durarán esta sesión.'); }
 }
 
@@ -52,13 +51,6 @@ function showToast(message) {
   $('#toast span').textContent = message;
   $('#toast').hidden = false;
   toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 4800);
-}
-
-function addEvent(title, detail) {
-  events.unshift({ title, detail, time: timeNow() });
-  events = events.slice(0, 4);
-  saveState();
-  renderActivity();
 }
 
 function renderMetrics() {
@@ -70,11 +62,10 @@ function renderMetrics() {
   const percent = Math.round(matched / criteria * 100);
   $('#metric-accounts').textContent = String(accounts.length).padStart(2, '0');
   $('#metric-drift').textContent = String(pendingAccounts).padStart(2, '0');
-  $('#metric-drift-detail').textContent = `${differences} diferencias detectadas`;
+  $('#metric-drift-detail').textContent = `${differences} diferencia${differences === 1 ? '' : 's'} detectada${differences === 1 ? '' : 's'}`;
   $('#metric-percent').innerHTML = `${percent}<span>%</span>`;
   $('#metric-match-detail').textContent = `${matched} de ${criteria} criterios evaluados`;
-  $('#mini-ring').style.setProperty('--progress', percent);
-  $('#nav-count').textContent = pendingAccounts;
+  $('#mini-ring').style.setProperty('--progress', `${percent}%`);
 }
 
 function renderComparison() {
@@ -92,9 +83,9 @@ function renderComparison() {
   $('#criteria-total').textContent = rows.length;
   $('#criteria-differences').textContent = differences;
   const visible = rows.filter((row) => criteriaFilter === 'all' || !row.matches);
-  $('#criteria-body').innerHTML = visible.length ? visible.map((row) => `<tr><td${row.group ? ' class="comparison-table__group"' : ''}>${escapeHTML(row.name)}</td><td>${escapeHTML(row.expected)}</td><td${!row.matches ? ' class="comparison-table__changed"' : ''}>${escapeHTML(row.observed)}</td><td><span class="pill ${row.matches ? 'pill--success' : 'pill--warm'}">${row.matches ? icon('check') : ''}${row.result}</span>${row.matches ? '' : `<small class="criterion-reason">Riesgo ${escapeHTML(row.severity)} · ${escapeHTML(row.reason)}</small>`}</td></tr>`).join('') : '<tr><td colspan="4">Todos los criterios coinciden con el perfil esperado.</td></tr>';
-  $('#risk-level').textContent = risk === 'sin riesgo' ? 'Sin riesgo detectado' : `Riesgo ${risk}`;
-  $('#risk-alert').textContent = risk === 'crítica' ? 'Cuenta deshabilitada con membresías activas: revisar accesos residuales.' : risk === 'sin riesgo' ? 'No hay diferencias activas.' : `${differences} diferencia${differences === 1 ? '' : 's'} requieren revisión.`;
+  $('#criteria-body').innerHTML = visible.length ? visible.map((row) => `<tr><td${row.group ? ' class="comparison-table__group"' : ''}>${escapeHTML(row.name)}</td><td>${escapeHTML(row.expected)}</td><td${!row.matches ? ' class="comparison-table__changed"' : ''}>${escapeHTML(row.observed)}</td><td><span class="pill ${row.matches ? 'pill--success' : 'pill--warm'}">${row.matches ? icon('check') : ''}${row.result}</span>${row.matches ? '' : `<small class="criterion-reason">Riesgo ${escapeHTML(riskLabel[row.severity])} · ${escapeHTML(row.reason)}</small>`}</td></tr>`).join('') : '<tr><td colspan="4">Todos los criterios coinciden con el perfil esperado.</td></tr>';
+  $('#risk-level').textContent = risk === 'sin riesgo' ? 'Sin riesgo detectado' : `Riesgo ${riskLabel[risk]}`;
+  $('#risk-alert').textContent = risk === 'crítica' ? 'Cuenta deshabilitada con membresías activas: revisar accesos residuales.' : risk === 'sin riesgo' ? 'No hay diferencias activas.' : `${differences} diferencia${differences === 1 ? '' : 's'} requiere${differences === 1 ? '' : 'n'} revisión.`;
   $('#account-score').innerHTML = `${percent}<span>%</span>`;
   $('#health-bar').style.width = `${percent}%`;
   $('#account-matches').textContent = rows.length - differences;
@@ -114,33 +105,23 @@ function renderDirectory() {
   });
   $('#accounts-list').innerHTML = visible.map((account) => {
     const differences = getCriteria(account).filter((row) => !row.matches).length;
-    return `<button class="account${account.id === selectedId ? ' account--selected' : ''}" type="button" data-account="${account.id}" aria-pressed="${account.id === selectedId}" aria-label="Comparar a ${escapeHTML(account.name)}, ${differences} diferencias"><span class="avatar" aria-hidden="true">${escapeHTML(account.initials)}</span><span class="account__details"><strong>${escapeHTML(account.name)}</strong><small>${escapeHTML(account.id)} · ${escapeHTML(account.area)}</small></span><span class="account__indicator${differences ? '' : ' account__indicator--match'}" aria-hidden="true">${differences || icon('check')}</span></button>`;
+    return `<button class="account${account.id === selectedId ? ' account--selected' : ''}" type="button" data-account="${account.id}" aria-pressed="${account.id === selectedId}" aria-label="Comparar a ${escapeHTML(account.name)}, ${differences} ${differences === 1 ? 'diferencia' : 'diferencias'}"><span class="avatar" aria-hidden="true">${escapeHTML(account.initials)}</span><span class="account__details"><strong>${escapeHTML(account.name)}</strong><small>${escapeHTML(account.id)} · ${escapeHTML(account.area)}</small></span><span class="account__indicator${differences ? '' : ' account__indicator--match'}" aria-hidden="true">${differences || icon('check')}</span></button>`;
   }).join('');
   $('#accounts-empty').hidden = visible.length > 0;
   $('#accounts-count').textContent = `Mostrando ${visible.length} de ${accounts.length} cuentas`;
 }
 
-function renderActivity() {
-  const initial = [
-    { title: "Comparación de " + firstId + " preparada", detail: 'Perfil de referencia del directorio', time: 'Inicio' },
-    { title: 'Perfiles de referencia cargados', detail: 'Ventas, Tecnología y Finanzas', time: 'Inicio' },
-    { title: 'Directorio cargado', detail: accounts.length + " cuentas · " + accounts.length * 6 + " criterios", time: 'Inicio' },
-  ];
-  $('#activity-list').innerHTML = [...events, ...initial].slice(0, 4).map((event, index) => `<li class="timeline__item"><span class="timeline__icon">${icon(index === 0 ? 'compare' : index === 1 ? 'shield' : 'check')}</span><div class="timeline__body"><p>${escapeHTML(event.title)}</p><span>${escapeHTML(event.detail)}</span></div><time class="timeline__time">${escapeHTML(event.time)}</time></li>`).join('');
-}
-
-function render() { renderMetrics(); renderComparison(); renderDirectory(); renderActivity(); }
+function render() { renderMetrics(); renderComparison(); renderDirectory(); }
 
 $('#account-search').addEventListener('input', renderDirectory);
 $('#account-filter').addEventListener('change', renderDirectory);
 $('#accounts-list').addEventListener('click', (event) => {
   const button = event.target.closest('[data-account]');
-  if (!button || isComparing) return;
+  if (!button) return;
   selectedId = button.dataset.account;
   comparisonNumber++;
   renderComparison(); renderDirectory();
   $('#comparison-time').textContent = `Vista consultada · ${timeNow()}`;
-  addEvent(`Comparación de ${selectedId} consultada`, 'Perfil esperado frente a datos del directorio');
   $('#comparaciones').scrollIntoView({ behavior: 'smooth', block: 'start' });
   // El botón seleccionado está debajo del panel; el foco anuncia el nuevo resultado.
   $('#comparison-title').tabIndex = -1;
@@ -149,25 +130,14 @@ $('#accounts-list').addEventListener('click', (event) => {
 
 document.querySelectorAll('[data-criteria]').forEach((button) => button.addEventListener('click', () => {
   criteriaFilter = button.dataset.criteria;
-  document.querySelectorAll('[data-criteria]').forEach((tab) => { const active = tab === button; tab.classList.toggle('comparison__tab--active', active); tab.setAttribute('aria-pressed', active); });
+  document.querySelectorAll('[data-criteria]').forEach((tab) => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', active); });
   renderComparison();
 }));
 
-$('#compare-button').addEventListener('click', async () => {
-  if (isComparing) return;
-  isComparing = true;
-  const button = $('#compare-button');
-  button.disabled = true;
-  button.innerHTML = `${icon('compare')}Comparando…`;
-  await new Promise((resolve) => setTimeout(resolve, 450));
-  comparisonNumber++;
-  renderComparison();
-  $('#comparison-time').textContent = `Actualizada · ${timeNow()}`;
-  addEvent(`Nueva comparación de ${selectedId}`, 'Comparación actualizada con los datos cargados');
-  button.innerHTML = `${icon('plus')}Nueva comparación`;
-  button.disabled = false;
-  isComparing = false;
-  showToast(`Comparación actualizada para ${selectedId}.`);
+$('#compare-button').addEventListener('click', () => {
+  corrections = [];
+  saveState();
+  window.location.reload();
 });
 
 $('#review-button').addEventListener('click', () => {
@@ -196,8 +166,7 @@ $('#review-form').addEventListener('submit', (event) => {
   const row = getCriteria(account).find((item) => item.id === field && !item.matches);
   if (!row) return;
   corrections.push({ account: selectedId, field });
-  addEvent(`Vista previa: ${row.name}`, `${selectedId} · ${row.observed} → ${row.expected}`);
-  closeDialog(); render();
+  saveState(); closeDialog(); render();
   showToast(`${row.name} actualizado en la vista previa.`);
 });
 
@@ -212,31 +181,12 @@ $('#export-button').addEventListener('click', () => {
 });
 
 $('#reset-button').addEventListener('click', () => {
-  corrections = []; events = []; comparisonNumber = 1; selectedId = firstId;
+  corrections = []; comparisonNumber = 1; selectedId = firstId;
   $('#account-search').value = ''; $('#account-filter').value = 'all';
   $('#comparison-time').textContent = 'Datos del directorio';
   criteriaFilter = 'all';
-  document.querySelectorAll('[data-criteria]').forEach((button) => { const active = button.dataset.criteria === 'all'; button.classList.toggle('comparison__tab--active', active); button.setAttribute('aria-pressed', active); });
+  document.querySelectorAll('[data-criteria]').forEach((button) => { const active = button.dataset.criteria === 'all'; button.classList.toggle('active', active); button.setAttribute('aria-pressed', active); });
   saveState(); render(); showToast('Vista restablecida con los datos del directorio.');
 });
 
-function setMenu(open) {
-  $('.sidebar').classList.toggle('sidebar--open', open);
-  document.body.classList.toggle('has-open-menu', open);
-  $('.nav-scrim').hidden = !open;
-  $('#menu-button').setAttribute('aria-expanded', open);
-  $('#menu-button').setAttribute('aria-label', open ? 'Cerrar navegación' : 'Abrir navegación');
-  $('.sidebar').inert = !open && window.matchMedia('(max-width: 900px)').matches;
-  if (open) $('.sidebar a').focus();
-}
-$('#menu-button').addEventListener('click', () => setMenu($('#menu-button').getAttribute('aria-expanded') !== 'true'));
-$('.nav-scrim').addEventListener('click', () => { setMenu(false); $('#menu-button').focus(); });
-document.querySelectorAll('.sidebar a').forEach((link) => link.addEventListener('click', () => {
-  setMenu(false);
-  document.querySelectorAll('.navigation__item').forEach((item) => { const active = item === link; item.classList.toggle('navigation__item--active', active); if (active) item.setAttribute('aria-current', 'location'); else item.removeAttribute('aria-current'); });
-}));
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && $('#menu-button').getAttribute('aria-expanded') === 'true') { setMenu(false); $('#menu-button').focus(); } });
-window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => { if (event.matches) setMenu(false); });
-window.matchMedia('(max-width: 900px)').addEventListener('change', () => setMenu(false));
-setMenu(false);
 render();
