@@ -1859,3 +1859,4 @@ button:disabled {
     flex: 1;
   }
 }
+.criterion-reason{display:block;margin-top:6px;font-size:11px;line-height:1.4;color:#87552f;max-width:230px}.health-card__risk{font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px;color:#fff}.health-card__alert{font-size:12px;line-height:1.5;color:#d7eee5;margin:0 0 8px}

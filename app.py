@@ -7,12 +7,12 @@ from flask import Flask, abort, g, redirect, render_template, request, session, 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from models import Account, Department, Role, ROOT, engine, initialize
+from werkzeug.security import check_password_hash, generate_password_hash
+from models import Account, Administrator, Department, Role, engine, initialize
 
 app = Flask(__name__, static_folder="assets", static_url_path="/assets", template_folder=".")
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(MAX_CONTENT_LENGTH=16384, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=bool(os.getenv("RENDER")))
-password = os.environ.get("ADMIN_PASSWORD")
 initialize()
 
 @app.before_request
@@ -30,7 +30,7 @@ def close_session(error):
 def protected(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
-        if not session.get("admin"):
+        if not session.get("admin") or not g.db.get(Administrator, session.get("admin_username")):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapper
@@ -42,16 +42,52 @@ def index():
         return render_template("views/empty.html")
     return render_template("index.html", directory_accounts=accounts)
 
+@app.get("/api/cuentas/<username>/evaluacion")
+def evaluation_api(username):
+    account = g.db.get(Account, username)
+    if not account:
+        abort(404)
+    return account.comparison()["evaluation"]
+
 @app.route("/admin/login", methods=["GET","POST"])
 def login():
     error = None
     if request.method == "POST":
-        if password and hmac.compare_digest(request.form.get("password","").encode(), password.encode()):
+        administrator = g.db.get(Administrator, request.form.get("username", ""))
+        if administrator and check_password_hash(administrator.password_hash, request.form.get("password", "")):
             session.clear()
-            session.update(admin=True, csrf=secrets.token_urlsafe(32))
+            session.update(admin=True, admin_username=administrator.username, csrf=secrets.token_urlsafe(32))
             return redirect(url_for("admin"))
-        error = "Clave de administración incorrecta."
+        error = "Usuario o contraseña incorrectos."
     return render_template("views/login.html", error=error), 401 if error else 200
+
+@app.route("/admin/credenciales", methods=["GET", "POST"])
+@protected
+def credentials():
+    administrator = g.db.get(Administrator, session["admin_username"])
+    errors = []
+    if request.method == "POST":
+        new_username = request.form.get("username", "").strip().lower()
+        current = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        if not check_password_hash(administrator.password_hash, current):
+            errors.append("La contraseña actual no es correcta.")
+        if not re.fullmatch(r"[a-z][a-z0-9._-]{2,31}", new_username):
+            errors.append("El usuario debe tener entre 3 y 32 caracteres válidos.")
+        if new_username != administrator.username and g.db.get(Administrator, new_username):
+            errors.append("El nombre de usuario ya existe.")
+        if new_password and (len(new_password) < 12 or len(new_password) > 128):
+            errors.append("La contraseña nueva debe tener entre 12 y 128 caracteres.")
+        if new_password != request.form.get("confirm_password", ""):
+            errors.append("Las contraseñas nuevas no coinciden.")
+        if not errors:
+            administrator.username = new_username
+            if new_password:
+                administrator.password_hash = generate_password_hash(new_password)
+            g.db.commit()
+            session.clear()
+            return redirect(url_for("login"))
+    return render_template("views/credentials.html", username=administrator.username, errors=errors), 422 if errors else 200
 
 @app.post("/admin/salir")
 def logout():
@@ -76,11 +112,12 @@ def form(username=None):
     if account:
         values = dict(username=username, name=account.name, department=str(account.role.department_id),
                       role=str(account.role_id), actual_area=account.actual_area, actual_title=account.actual_title,
-                      enabled=account.enabled, member=account.member, extra=account.extra)
+                      enabled=account.enabled, member=account.member, extra=account.extra,
+                      area_member=account.area_member)
     if request.method == "POST":
         values = {k: request.form.get(k, "").strip() for k in
                   ("username","name","department","role","actual_area","actual_title")}
-        values.update({k: k in request.form for k in ("enabled","member","extra")})
+        values.update({k: k in request.form for k in ("enabled","member","extra","area_member")})
         identity = username or values["username"].lower()
         if not re.fullmatch(r"[a-z][a-z0-9._-]{2,31}", identity):
             errors.append("El usuario debe iniciar con una letra y tener entre 3 y 32 caracteres válidos.")
@@ -93,7 +130,7 @@ def form(username=None):
             errors.append("Ese usuario de directorio ya existe.")
         if not errors:
             record = account or Account(username=identity)
-            for key in ("name","actual_area","actual_title","enabled","member","extra"):
+            for key in ("name","actual_area","actual_title","enabled","member","extra","area_member"):
                 setattr(record, key, values[key])
             record.role = role
             g.db.add(record)
@@ -119,7 +156,8 @@ def delete(username):
 
 if __name__ == "__main__":
     from waitress import serve
-    if not password:
-        raise SystemExit("Define ADMIN_PASSWORD antes de iniciar Directorio360.")
+    with Session(engine) as db:
+        if not db.scalar(select(Administrator.username).limit(1)):
+            raise SystemExit("Define ADMIN_PASSWORD para crear el administrador inicial.")
     serve(app, host="0.0.0.0" if os.getenv("RENDER") else "127.0.0.1", port=int(os.getenv("PORT",4173)))
 

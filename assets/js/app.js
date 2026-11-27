@@ -25,20 +25,21 @@ let isComparing = false;
 let lastFocusedElement;
 
 function getCriteria(account) {
-  const rows = [
-    { id: 'department', name: 'Departamento', expected: account.area, observed: account.actualArea },
-    { id: 'title', name: 'Cargo', expected: account.title, observed: account.actualTitle },
-    { id: 'enabled', name: 'Cuenta habilitada', expected: 'Sí', observed: account.enabled ? 'Sí' : 'No' },
-    { id: 'area-group', name: account.group, expected: 'Miembro', observed: 'Miembro', group: true },
-    { id: 'access-group', name: 'GRP_AccesoPortal', expected: 'Miembro', observed: account.member ? 'Miembro' : 'No miembro', group: true },
-    { id: 'extra-group', name: 'GRP_Reportes', expected: 'No miembro', observed: account.extra ? 'Miembro' : 'No miembro', group: true },
-  ];
-  return rows.map((row) => {
+  return account.evaluation.rows.map((original) => {
+    const row = { ...original };
     if (corrections.some((item) => item.account === account.id && item.field === row.id)) row.observed = row.expected;
     row.matches = row.expected === row.observed;
     row.result = row.matches ? 'Coincide' : row.id === 'access-group' ? 'Faltante' : row.id === 'extra-group' ? 'Excedente' : 'Diferente';
     return row;
   });
+}
+
+function getRisk(account, rows) {
+  const rank = { 'sin riesgo': 0, media: 1, alta: 2, 'crítica': 3 };
+  const highest = rows.filter((row) => !row.matches).reduce((risk, row) => rank[row.severity] > rank[risk] ? row.severity : risk, 'sin riesgo');
+  const inactive = rows.find((row) => row.id === 'enabled')?.observed === 'No';
+  const residual = ['area-group', 'access-group', 'extra-group'].some((id) => rows.find((row) => row.id === id)?.observed === 'Miembro');
+  return inactive && residual ? 'crítica' : highest;
 }
 
 function saveState() {
@@ -81,6 +82,7 @@ function renderComparison() {
   const rows = getCriteria(account);
   const differences = rows.filter((row) => !row.matches).length;
   const percent = Math.round((rows.length - differences) / rows.length * 100);
+  const risk = getRisk(account, rows);
   $('#selected-initials').textContent = account.initials;
   $('#selected-name').textContent = account.name;
   $('#selected-username').textContent = account.id;
@@ -90,7 +92,9 @@ function renderComparison() {
   $('#criteria-total').textContent = rows.length;
   $('#criteria-differences').textContent = differences;
   const visible = rows.filter((row) => criteriaFilter === 'all' || !row.matches);
-  $('#criteria-body').innerHTML = visible.length ? visible.map((row) => `<tr><td${row.group ? ' class="comparison-table__group"' : ''}>${escapeHTML(row.name)}</td><td>${escapeHTML(row.expected)}</td><td${!row.matches ? ' class="comparison-table__changed"' : ''}>${escapeHTML(row.observed)}</td><td><span class="pill ${row.matches ? 'pill--success' : 'pill--warm'}">${row.matches ? icon('check') : ''}${row.result}</span></td></tr>`).join('') : '<tr><td colspan="4">Todos los criterios coinciden con el perfil esperado.</td></tr>';
+  $('#criteria-body').innerHTML = visible.length ? visible.map((row) => `<tr><td${row.group ? ' class="comparison-table__group"' : ''}>${escapeHTML(row.name)}</td><td>${escapeHTML(row.expected)}</td><td${!row.matches ? ' class="comparison-table__changed"' : ''}>${escapeHTML(row.observed)}</td><td><span class="pill ${row.matches ? 'pill--success' : 'pill--warm'}">${row.matches ? icon('check') : ''}${row.result}</span>${row.matches ? '' : `<small class="criterion-reason">Riesgo ${escapeHTML(row.severity)} · ${escapeHTML(row.reason)}</small>`}</td></tr>`).join('') : '<tr><td colspan="4">Todos los criterios coinciden con el perfil esperado.</td></tr>';
+  $('#risk-level').textContent = risk === 'sin riesgo' ? 'Sin riesgo detectado' : `Riesgo ${risk}`;
+  $('#risk-alert').textContent = risk === 'crítica' ? 'Cuenta deshabilitada con membresías activas: revisar accesos residuales.' : risk === 'sin riesgo' ? 'No hay diferencias activas.' : `${differences} diferencia${differences === 1 ? '' : 's'} requieren revisión.`;
   $('#account-score').innerHTML = `${percent}<span>%</span>`;
   $('#health-bar').style.width = `${percent}%`;
   $('#account-matches').textContent = rows.length - differences;
