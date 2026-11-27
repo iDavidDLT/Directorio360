@@ -113,13 +113,19 @@ class DirectoryTest(unittest.TestCase):
         try:
             c = app.test_client()
             token = re.search(r'name="csrf" value="([^"]+)', c.get("/admin/recuperar").text)[1]
-            data = dict(csrf=token, username="responsable", recovery_token="token-secreto-de-prueba",
+            data = dict(csrf=token, recovery_token="token-secreto-de-prueba",
                         password="nueva-clave-segura-123", confirm_password="nueva-clave-segura-123")
-            self.assertEqual(c.post("/admin/recuperar", data={**data, "recovery_token":"incorrecto"}).status_code, 422)
+            wrong = c.post("/admin/recuperar", data={**data, "recovery_token":"incorrecto"})
+            self.assertEqual(wrong.status_code, 422)
+            self.assertIn("El token no coincide", wrong.text)
             self.assertEqual(c.post("/admin/recuperar", data={**data, "password":"corta", "confirm_password":"corta"}).status_code, 422)
-            self.assertEqual(c.post("/admin/recuperar", data=data).status_code, 302)
+            success = c.post("/admin/recuperar", data=data)
+            self.assertEqual(success.status_code, 302)
+            self.assertIn("recuperada=1", success.headers["Location"])
             token = re.search(r'name="csrf" value="([^"]+)', c.get("/admin/recuperar").text)[1]
-            self.assertEqual(c.post("/admin/recuperar", data={**data, "csrf":token}).status_code, 422)
+            used = c.post("/admin/recuperar", data={**data, "csrf":token})
+            self.assertEqual(used.status_code, 422)
+            self.assertIn("Este token ya se utilizó", used.text)
             token = re.search(r'name="csrf" value="([^"]+)', c.get("/login").text)[1]
             self.assertEqual(c.post("/login", data=dict(csrf=token, username="responsable", password="correcta-larga-123")).status_code, 401)
             self.assertEqual(c.post("/login", data=dict(csrf=token, username="responsable", password="nueva-clave-segura-123")).status_code, 302)

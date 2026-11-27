@@ -2,11 +2,10 @@
 {% block title %}Recuperar administrador{% endblock %}
 {% block content %}
 <h1>Restablecer contraseña</h1>
-<p>Usa el token de recuperación de Render. El token funciona una sola vez y la contraseña anterior no se muestra.</p>
+<p>Copia el valor actual de <strong>ADMIN_RECOVERY_TOKEN</strong> en Render. No uses ADMIN_PASSWORD: esa variable no cambia la contraseña. El token funciona una sola vez.</p>
 <form class="card compact" method="post">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   {% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}
-  <label>Usuario administrador<input name="username" autocomplete="username" required></label>
   <label>Token de recuperación<input type="password" name="recovery_token" autocomplete="off" required></label>
   <label>Nueva contraseña<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
   <label>Repite la nueva contraseña<input type="password" name="confirm_password" autocomplete="new-password" minlength="12" maxlength="128" required></label>

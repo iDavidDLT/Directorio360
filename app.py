@@ -119,24 +119,28 @@ def recover_admin():
     fingerprint = hashlib.sha256(recovery_token.encode()).hexdigest()
     errors = []
     if request.method == "POST":
-        username = request.form.get("username", "").strip().lower()
-        user = g.db.get(AppUser, username)
         password = request.form.get("password", "")
         valid_token = hmac.compare_digest(request.form.get("recovery_token", ""), recovery_token)
-        if not valid_token or not user or user.role != "admin" or g.db.get(UsedRecoveryToken, fingerprint):
-            errors.append("Datos de recuperación incorrectos o token ya utilizado.")
+        admins = g.db.scalars(select(AppUser).where(AppUser.role == "admin")).all() if valid_token else []
+        if not valid_token:
+            errors.append("El token no coincide con el valor actual de Render.")
+        elif g.db.get(UsedRecoveryToken, fingerprint):
+            errors.append("Este token ya se utilizó. Crea uno nuevo en Render.")
+        elif len(admins) != 1:
+            errors.append("No se encontró un único administrador para recuperar.")
         if not 12 <= len(password) <= 128:
             errors.append("La nueva contraseña debe tener entre 12 y 128 caracteres.")
         if password != request.form.get("confirm_password", ""):
             errors.append("Las contraseñas no coinciden.")
         if not errors:
+            user = admins[0]
             user.password_hash = generate_password_hash(password)
             user.session_version += 1
             g.db.add(UsedRecoveryToken(fingerprint=fingerprint))
             try:
                 g.db.commit()
                 session.clear()
-                return redirect(url_for("login"))
+                return redirect(url_for("login", recuperada=1))
             except IntegrityError:
                 g.db.rollback()
                 errors.append("El token ya fue utilizado.")
