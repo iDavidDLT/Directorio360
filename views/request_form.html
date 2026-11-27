@@ -1,0 +1,32 @@
+{% extends "views/base.html" %}
+{% block title %}Nueva solicitud{% endblock %}
+{% block content %}
+<h1>Solicitar cuenta</h1>
+<p>Indica el perfil que necesita la persona. El administrador verificará la solicitud antes de registrarla.</p>
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}
+  <div class="grid">
+    <label>Usuario solicitado<input name="username" value="{{ values.get('username', '') }}" required minlength="3" maxlength="32"></label>
+    <label>Nombre completo<input name="name" value="{{ values.get('name', '') }}" required maxlength="80"></label>
+    <label>Departamento<select id="department" name="department" required><option value="">Escoge un departamento</option>{% for department in departments %}<option value="{{ department.id }}" {{ 'selected' if values.get('department') == department.id|string }}>{{ department.name }}</option>{% endfor %}</select></label>
+    <label>Cargo<select id="role" name="role" required></select></label>
+  </div>
+  <label>Motivo<textarea name="reason" required minlength="10" maxlength="500" rows="4">{{ values.get('reason', '') }}</textarea></label>
+  <button class="primary">Enviar solicitud</button> <a href="/solicitudes">Cancelar</a>
+</form>
+<script>
+  const roles = {{ roles|tojson }};
+  const department = document.querySelector('#department');
+  const role = document.querySelector('#role');
+  function updateRoles(selectedRole = '') {
+    role.replaceChildren(new Option('Escoge un cargo', ''));
+    for (const item of roles.filter(item => String(item.department) === department.value)) {
+      role.add(new Option(item.name, item.id, false, String(item.id) === selectedRole));
+    }
+    role.disabled = !department.value;
+  }
+  department.addEventListener('change', () => updateRoles());
+  updateRoles({{ values.get('role', '')|tojson }});
+</script>
+{% endblock %}

@@ -1,7 +1,8 @@
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
-from sqlalchemy import Column, ForeignKey, Integer, String, Boolean, create_engine, select, event, inspect, text
+from sqlalchemy import Column, ForeignKey, Integer, String, Boolean, DateTime, create_engine, select, event, inspect, text
 from sqlalchemy.orm import declarative_base, Session, relationship
 
 ROOT = Path(__file__).parent
@@ -47,10 +48,31 @@ class Account(Base):
                     area=department.name, version=department.version, evaluation=evaluate_account(self))
 
 class Administrator(Base):
+    # Tabla anterior: se conserva para migrar el acceso existente sin perder la clave.
     __tablename__ = "administrators"
     username = Column(String(32), primary_key=True)
     password_hash = Column(String(255), nullable=False)
     session_version = Column(Integer, nullable=False, default=1)
+
+class AppUser(Base):
+    __tablename__ = "app_users"
+    username = Column(String(32), primary_key=True)
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(12), nullable=False)  # admin o lector
+    session_version = Column(Integer, nullable=False, default=1)
+
+class AccountRequest(Base):
+    __tablename__ = "account_requests"
+    id = Column(Integer, primary_key=True)
+    requested_by = Column(String(32), nullable=False)
+    username = Column(String(32), nullable=False)
+    name = Column(String(80), nullable=False)
+    role_id = Column(ForeignKey("roles.id"), nullable=False)
+    role = relationship(Role)
+    reason = Column(String(500), nullable=False)
+    status = Column(String(16), nullable=False, default="pendiente")
+    decision_note = Column(String(240), nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 def evaluate_account(account):
     """Compara la cuenta con su perfil y devuelve diferencias y nivel de riesgo."""
@@ -91,6 +113,11 @@ def initialize():
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE administrators ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1"))
     with Session(engine) as db, db.begin():
+        if not db.scalar(select(AppUser.username).limit(1)):
+            for administrator in db.scalars(select(Administrator)):
+                db.add(AppUser(username=administrator.username,
+                               password_hash=administrator.password_hash,
+                               role="admin", session_version=administrator.session_version))
         if db.scalar(select(Department.id).limit(1)):
             return
         departments, roles = {}, {}

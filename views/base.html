@@ -11,13 +11,22 @@
     <a href="/">directorio<span>360</span></a>
     <nav>
       <a href="/">Comparador</a>
-      {% if session.admin %}
+      {% if session.role == 'admin' %}
       <a href="/admin">Cuentas</a>
-      <a href="/admin/credenciales">Credenciales</a>
-      <form method="post" action="/admin/salir">
+      <a href="/admin/solicitudes">Solicitudes</a>
+      <a href="/admin/usuarios">Lectores</a>
+      {% elif session.role == 'lector' %}
+      <a href="/solicitudes">Mis solicitudes</a>
+      <a href="/solicitudes/nueva">Nueva solicitud</a>
+      {% endif %}
+      {% if session.role in ('admin', 'lector') %}
+      <a href="/credenciales">Credenciales</a>
+      <form method="post" action="/salir">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <button>Salir</button>
       </form>
+      {% else %}
+      <a href="/login">Entrar</a>
       {% endif %}
     </nav>
   </header>

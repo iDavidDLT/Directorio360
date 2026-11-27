@@ -31,6 +31,8 @@ class MigrationTest(unittest.TestCase):
                     self.assertEqual(connection.scalar(text("SELECT session_version FROM administrators WHERE username='admin'")), 1)
                     self.assertEqual(connection.scalar(text("SELECT password_hash FROM administrators WHERE username='admin'")), "hash-anterior")
                     self.assertEqual(connection.scalar(text("SELECT COUNT(*) FROM administrators")), 1)
+                    self.assertEqual(connection.scalar(text("SELECT password_hash FROM app_users WHERE username='admin'")), "hash-anterior")
+                    self.assertEqual(connection.scalar(text("SELECT role FROM app_users WHERE username='admin'")), "admin")
             finally:
                 models.engine = original_engine
                 engine.dispose()

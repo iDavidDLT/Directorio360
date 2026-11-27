@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from werkzeug.security import check_password_hash, generate_password_hash
-from models import Account, Administrator, Department, Role, engine, initialize
+from models import Account, AccountRequest, AppUser, Department, Role, engine, initialize
 
 app = Flask(__name__, static_folder="assets", static_url_path="/assets", template_folder=".")
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -27,15 +27,19 @@ def close_session(error):
     if "db" in g:
         g.db.close()
 
-def protected(view):
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        administrator = g.db.get(Administrator, session.get("admin_username")) if session.get("admin") else None
-        if not administrator or session.get("session_version") != administrator.session_version:
-            session.clear()
-            return redirect(url_for("login"))
-        return view(*args, **kwargs)
-    return wrapper
+def require_role(*roles):
+    def decorate(view):
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            user = g.db.get(AppUser, session.get("username")) if session.get("username") else None
+            if not user or session.get("session_version") != user.session_version:
+                session.clear()
+                return redirect(url_for("login"))
+            if user.role not in roles:
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapper
+    return decorate
 
 @app.get("/")
 def index():
@@ -51,25 +55,26 @@ def evaluation_api(username):
         abort(404)
     return account.comparison()["evaluation"]
 
-@app.route("/admin/login", methods=["GET","POST"])
+@app.route("/admin/login", methods=["GET", "POST"])
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    if not g.db.scalar(select(Administrator.username).limit(1)):
+    if not g.db.scalar(select(AppUser.username).limit(1)):
         return redirect(url_for("setup_admin"))
     error = None
     if request.method == "POST":
-        administrator = g.db.get(Administrator, request.form.get("username", ""))
-        if administrator and check_password_hash(administrator.password_hash, request.form.get("password", "")):
+        user = g.db.get(AppUser, request.form.get("username", "").strip().lower())
+        if user and check_password_hash(user.password_hash, request.form.get("password", "")):
             session.clear()
-            session.update(admin=True, admin_username=administrator.username,
-                           session_version=administrator.session_version, csrf=secrets.token_urlsafe(32))
-            return redirect(url_for("admin"))
+            session.update(username=user.username, role=user.role,
+                           session_version=user.session_version, csrf=secrets.token_urlsafe(32))
+            return redirect(url_for("admin") if user.role == "admin" else url_for("my_requests"))
         error = "Usuario o contraseña incorrectos."
     return render_template("views/login.html", error=error), 401 if error else 200
 
 @app.route("/admin/configurar", methods=["GET", "POST"])
 def setup_admin():
     # La instalación inicial se cierra definitivamente al crear el primer administrador.
-    if g.db.scalar(select(Administrator.username).limit(1)):
+    if g.db.scalar(select(AppUser.username).limit(1)):
         abort(404)
 
     required_token = bool(os.getenv("RENDER"))
@@ -90,62 +95,174 @@ def setup_admin():
         if new_password != request.form.get("confirm_password", ""):
             errors.append("Las contraseñas no coinciden.")
         if not errors:
-            administrator = Administrator(username=username, password_hash=generate_password_hash(new_password))
-            g.db.add(administrator)
+            user = AppUser(username=username, password_hash=generate_password_hash(new_password), role="admin")
+            g.db.add(user)
             try:
                 g.db.commit()
                 session.clear()
-                session.update(admin=True, admin_username=username,
-                               session_version=administrator.session_version, csrf=secrets.token_urlsafe(32))
+                session.update(username=username, role="admin",
+                               session_version=user.session_version, csrf=secrets.token_urlsafe(32))
                 return redirect(url_for("admin"))
             except IntegrityError:
                 g.db.rollback()
                 errors.append("La configuración inicial ya fue completada.")
     return render_template("views/setup.html", errors=errors, required_token=required_token), 422 if errors else 200
 
+@app.route("/credenciales", methods=["GET", "POST"])
 @app.route("/admin/credenciales", methods=["GET", "POST"])
-@protected
+@require_role("admin", "lector")
 def credentials():
-    administrator = g.db.get(Administrator, session["admin_username"])
+    user = g.db.get(AppUser, session["username"])
     errors = []
     if request.method == "POST":
         new_username = request.form.get("username", "").strip().lower()
         current = request.form.get("current_password", "")
         new_password = request.form.get("new_password", "")
-        if not check_password_hash(administrator.password_hash, current):
+        if not check_password_hash(user.password_hash, current):
             errors.append("La contraseña actual no es correcta.")
         if not re.fullmatch(r"[a-z][a-z0-9._-]{2,31}", new_username):
             errors.append("El usuario debe tener entre 3 y 32 caracteres válidos.")
-        if new_username != administrator.username and g.db.get(Administrator, new_username):
+        if user.role == "lector" and new_username != user.username:
+            errors.append("El usuario lector no puede cambiar su identificador.")
+        if new_username != user.username and g.db.get(AppUser, new_username):
             errors.append("El nombre de usuario ya existe.")
         if new_password and (len(new_password) < 12 or len(new_password) > 128):
             errors.append("La contraseña nueva debe tener entre 12 y 128 caracteres.")
         if new_password != request.form.get("confirm_password", ""):
             errors.append("Las contraseñas nuevas no coinciden.")
         if not errors:
-            administrator.username = new_username
+            user.username = new_username
             if new_password:
-                administrator.password_hash = generate_password_hash(new_password)
-            administrator.session_version += 1
+                user.password_hash = generate_password_hash(new_password)
+            user.session_version += 1
             g.db.commit()
             session.clear()
             return redirect(url_for("login"))
-    return render_template("views/credentials.html", username=administrator.username, errors=errors), 422 if errors else 200
+    return render_template("views/credentials.html", username=user.username, readonly=user.role == "lector", errors=errors), 422 if errors else 200
 
 @app.post("/admin/salir")
+@app.post("/salir")
 def logout():
     session.clear()
     return redirect("/")
 
+@app.route("/admin/usuarios", methods=["GET", "POST"])
+@require_role("admin")
+def app_users():
+    errors = []
+    if request.method == "POST":
+        username = request.form.get("username", "").strip().lower()
+        new_password = request.form.get("password", "")
+        if not re.fullmatch(r"[a-z][a-z0-9._-]{2,31}", username):
+            errors.append("El usuario debe tener entre 3 y 32 caracteres válidos.")
+        if not 12 <= len(new_password) <= 128:
+            errors.append("La contraseña debe tener entre 12 y 128 caracteres.")
+        if g.db.get(AppUser, username):
+            errors.append("Ese usuario ya existe.")
+        if not errors:
+            g.db.add(AppUser(username=username, password_hash=generate_password_hash(new_password), role="lector"))
+            try:
+                g.db.commit()
+                return redirect(url_for("app_users"))
+            except IntegrityError:
+                g.db.rollback()
+                errors.append("Ese usuario ya existe.")
+    readers = g.db.scalars(select(AppUser).where(AppUser.role == "lector").order_by(AppUser.username)).all()
+    return render_template("views/users.html", readers=readers, errors=errors), 422 if errors else 200
+
+@app.get("/solicitudes")
+@require_role("lector")
+def my_requests():
+    requests = g.db.scalars(select(AccountRequest).where(AccountRequest.requested_by == session["username"])
+                            .order_by(AccountRequest.id.desc())).all()
+    return render_template("views/requests_user.html", requests=requests)
+
+@app.route("/solicitudes/nueva", methods=["GET", "POST"])
+@require_role("lector")
+def new_request():
+    errors = []
+    values = {}
+    if request.method == "POST":
+        values = {key: request.form.get(key, "").strip() for key in
+                  ("username", "name", "department", "role", "reason")}
+        username = values["username"].lower()
+        if not re.fullmatch(r"[a-z][a-z0-9._-]{2,31}", username):
+            errors.append("El usuario solicitado debe tener entre 3 y 32 caracteres válidos.")
+        if not 1 <= len(values["name"]) <= 80:
+            errors.append("Indica el nombre completo (máximo 80 caracteres).")
+        if not 10 <= len(values["reason"]) <= 500:
+            errors.append("Explica el motivo en 10 a 500 caracteres.")
+        role = g.db.get(Role, int(values["role"])) if re.fullmatch(r"[0-9]{1,9}", values["role"]) else None
+        if not role or str(role.department_id) != values["department"]:
+            errors.append("El cargo no pertenece al departamento seleccionado.")
+        if g.db.get(Account, username):
+            errors.append("Esa cuenta ya existe en el directorio.")
+        pending = g.db.scalar(select(AccountRequest.id).where(AccountRequest.username == username,
+                          AccountRequest.status == "pendiente").limit(1))
+        if pending:
+            errors.append("Ya hay una solicitud pendiente para esa cuenta.")
+        if not errors:
+            g.db.add(AccountRequest(requested_by=session["username"], username=username,
+                                    name=values["name"], role=role, reason=values["reason"]))
+            g.db.commit()
+            return redirect(url_for("my_requests"))
+    roles = [dict(id=r.id, name=r.name, department=r.department_id) for r in g.db.scalars(select(Role).order_by(Role.name))]
+    departments = g.db.scalars(select(Department).order_by(Department.name)).all()
+    return render_template("views/request_form.html", values=values, errors=errors,
+                           roles=roles, departments=departments), 422 if errors else 200
+
+def show_admin_requests(errors=None):
+    requests = g.db.scalars(select(AccountRequest).order_by(AccountRequest.id.desc())).all()
+    return render_template("views/requests_admin.html", requests=requests, errors=errors or []), 422 if errors else 200
+
+@app.get("/admin/solicitudes")
+@require_role("admin")
+def admin_requests():
+    return show_admin_requests()
+
+@app.post("/admin/solicitudes/<int:request_id>/aprobar")
+@require_role("admin")
+def approve_request(request_id):
+    item = g.db.get(AccountRequest, request_id)
+    if not item or item.status != "pendiente":
+        abort(404)
+    if g.db.get(Account, item.username):
+        return show_admin_requests(["La cuenta ya existe; revisa la solicitud antes de aprobarla."])
+    g.db.add(Account(username=item.username, name=item.name, role=item.role,
+                     actual_area="Pendiente de verificación", actual_title="Pendiente de verificación",
+                     enabled=False, area_member=False, member=False, extra=False))
+    item.status = "aprobada"
+    item.decision_note = "Registro creado; faltan verificar datos y permisos observados."
+    try:
+        g.db.commit()
+    except IntegrityError:
+        g.db.rollback()
+        return show_admin_requests(["La cuenta ya existe; revisa la solicitud antes de aprobarla."])
+    return redirect(url_for("admin_requests"))
+
+@app.post("/admin/solicitudes/<int:request_id>/rechazar")
+@require_role("admin")
+def reject_request(request_id):
+    item = g.db.get(AccountRequest, request_id)
+    if not item or item.status != "pendiente":
+        abort(404)
+    note = request.form.get("decision_note", "").strip()
+    if not 10 <= len(note) <= 240:
+        return show_admin_requests(["Explica el rechazo en 10 a 240 caracteres."])
+    item.status = "rechazada"
+    item.decision_note = note
+    g.db.commit()
+    return redirect(url_for("admin_requests"))
+
 @app.get("/admin")
-@protected
+@require_role("admin")
 def admin():
     accounts = g.db.scalars(select(Account).order_by(Account.username)).all()
     return render_template("views/list.html", accounts=accounts)
 
 @app.route("/admin/nueva", methods=["GET","POST"])
 @app.route("/admin/<username>/editar", methods=["GET","POST"])
-@protected
+@require_role("admin")
 def form(username=None):
     account = g.db.get(Account, username) if username else None
     if username and not account:
@@ -188,7 +305,7 @@ def form(username=None):
                            departments=g.db.scalars(select(Department).order_by(Department.name)).all(), errors=errors), 422 if errors else 200
 
 @app.post("/admin/<username>/eliminar")
-@protected
+@require_role("admin")
 def delete(username):
     account = g.db.get(Account, username)
     if not account:

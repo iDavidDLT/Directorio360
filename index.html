@@ -22,7 +22,7 @@
   <header class="site-header">
     <div class="wrap site-header__inner">
       <a class="brand" href="#inicio" aria-label="Directorio360, inicio"><span class="brand__mark" aria-hidden="true">D</span><span>directorio<strong>360</strong></span></a>
-      <nav class="site-nav" aria-label="Principal"><a href="#comparaciones">Comparación</a><a href="#cuentas">Cuentas</a><a class="site-nav__admin" href="/admin">Administración <svg class="icon"><use href="#i-arrow"/></svg></a></nav>
+      <nav class="site-nav" aria-label="Principal"><a href="#comparaciones">Comparación</a><a href="#cuentas">Cuentas</a><a class="site-nav__admin" href="{{ '/admin' if session.role == 'admin' else '/solicitudes' if session.role == 'lector' else '/login' }}">{{ 'Administración' if session.role == 'admin' else 'Mis solicitudes' if session.role == 'lector' else 'Entrar' }} <svg class="icon"><use href="#i-arrow"/></svg></a></nav>
     </div>
   </header>
 
@@ -57,7 +57,7 @@
 
         <aside class="diagnosis" aria-label="Diagnóstico de la cuenta">
           <section class="diagnosis__card" aria-labelledby="risk-level"><p class="eyebrow eyebrow--light">PRIORIDAD DE REVISIÓN</p><h2 id="risk-level">Evaluando riesgo</h2><p id="risk-alert"></p><div class="diagnosis__score"><strong id="account-score">—</strong><span>de coincidencia<br>con el perfil</span></div><div class="progress" aria-hidden="true"><span id="health-bar"></span></div><div class="diagnosis__counts"><span><b id="account-matches">0</b> coinciden</span><span><b id="account-differences">0</b> difieren</span></div></section>
-          <section class="panel review-card"><span class="review-card__icon"><svg class="icon"><use href="#i-shield"/></svg></span><p class="eyebrow">SIGUIENTE PASO</p><h2>Corrige desde Administración.</h2><p>Los cambios se validan en el servidor antes de guardarse en la base de datos.</p><span class="review-card__count" id="review-count">0 por revisar</span><a class="button button--dark" id="edit-link" href="/admin">Editar cuenta <svg class="icon"><use href="#i-arrow"/></svg></a></section>
+          <section class="panel review-card"><span class="review-card__icon"><svg class="icon"><use href="#i-shield"/></svg></span><p class="eyebrow">SIGUIENTE PASO</p><h2>Revisa las diferencias.</h2><p>El administrador valida y corrige los datos del directorio.</p><span class="review-card__count" id="review-count">0 por revisar</span>{% if session.role == 'admin' %}<a class="button button--dark" id="edit-link" href="/admin">Editar cuenta <svg class="icon"><use href="#i-arrow"/></svg></a>{% elif session.role == 'lector' %}<a class="button button--dark" href="/solicitudes">Mis solicitudes <svg class="icon"><use href="#i-arrow"/></svg></a>{% endif %}</section>
         </aside>
       </div>
 

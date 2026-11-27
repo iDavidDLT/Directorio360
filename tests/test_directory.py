@@ -58,6 +58,40 @@ class DirectoryTest(unittest.TestCase):
         self.assertEqual(c.post("/admin/prueba/eliminar",data=dict(csrf=token)).status_code,302)
         self.assertNotIn("Editada",c.get("/").text)
 
+    def test_reader_requests_and_admin_decides(self):
+        admin = app.test_client()
+        token = re.search(r'name="csrf" value="([^"]+)', admin.get("/login").text)[1]
+        admin.post("/login", data=dict(csrf=token, username="admin", password="clave-segura-1234"))
+        token = re.search(r'name="csrf" value="([^"]+)', admin.get("/admin/usuarios").text)[1]
+        self.assertEqual(admin.post("/admin/usuarios", data=dict(csrf=token, username="lector1", password="clave-lector-1234")).status_code, 302)
+
+        reader = app.test_client()
+        token = re.search(r'name="csrf" value="([^"]+)', reader.get("/login").text)[1]
+        self.assertEqual(reader.post("/login", data=dict(csrf=token, username="lector1", password="clave-lector-1234")).status_code, 302)
+        self.assertEqual(reader.get("/admin").status_code, 403)
+        self.assertEqual(reader.get("/admin/usuarios").status_code, 403)
+        self.assertIn("Mis solicitudes", reader.get("/").text)
+        token = re.search(r'name="csrf" value="([^"]+)', reader.get("/solicitudes/nueva").text)[1]
+        data = dict(csrf=token, username="solicitada", name="Persona Solicitada", department="1", role="1", reason="Necesita acceso para su trabajo")
+        self.assertEqual(reader.post("/solicitudes/nueva", data={**data, "department":"999"}).status_code, 422)
+        self.assertEqual(reader.post("/solicitudes/nueva", data=data).status_code, 302)
+        self.assertEqual(reader.post("/solicitudes/nueva", data=data).status_code, 422)
+        self.assertIn("Pendiente", reader.get("/solicitudes").text)
+        self.assertEqual(reader.post("/admin/solicitudes/1/aprobar", data=dict(csrf=token)).status_code, 403)
+
+        token = re.search(r'name="csrf" value="([^"]+)', admin.get("/admin/solicitudes").text)[1]
+        self.assertEqual(admin.post("/admin/solicitudes/1/aprobar", data=dict(csrf=token)).status_code, 302)
+        self.assertEqual(admin.post("/admin/solicitudes/1/aprobar", data=dict(csrf=token)).status_code, 404)
+        self.assertIn("Aprobada", reader.get("/solicitudes").text)
+        self.assertIn("Persona Solicitada", reader.get("/").text)
+        self.assertEqual(reader.get("/api/cuentas/solicitada/evaluacion").json["risk"], "alta")
+
+        second = {**data, "username":"rechazada", "name":"Persona Rechazada"}
+        self.assertEqual(reader.post("/solicitudes/nueva", data=second).status_code, 302)
+        self.assertEqual(admin.post("/admin/solicitudes/2/rechazar", data=dict(csrf=token, decision_note="No corresponde al perfil solicitado.")).status_code, 302)
+        self.assertIn("Rechazada", reader.get("/solicitudes").text)
+        self.assertEqual(reader.get("/api/cuentas/rechazada/evaluacion").status_code, 404)
+
     def test_z_admin_can_change_username_and_hashed_password(self):
         c = app.test_client()
         token = re.search(rb'name="csrf" value="([^"]+)', c.get("/admin/login").data)[1].decode()
