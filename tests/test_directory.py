@@ -108,6 +108,24 @@ class DirectoryTest(unittest.TestCase):
         self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="admin", password="clave-segura-1234")).status_code, 401)
         self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="responsable", password="correcta-larga-123")).status_code, 302)
 
+    def test_zz_admin_password_recovery_uses_token_once(self):
+        os.environ["ADMIN_RECOVERY_TOKEN"] = "token-secreto-de-prueba"
+        try:
+            c = app.test_client()
+            token = re.search(r'name="csrf" value="([^"]+)', c.get("/admin/recuperar").text)[1]
+            data = dict(csrf=token, username="responsable", recovery_token="token-secreto-de-prueba",
+                        password="nueva-clave-segura-123", confirm_password="nueva-clave-segura-123")
+            self.assertEqual(c.post("/admin/recuperar", data={**data, "recovery_token":"incorrecto"}).status_code, 422)
+            self.assertEqual(c.post("/admin/recuperar", data={**data, "password":"corta", "confirm_password":"corta"}).status_code, 422)
+            self.assertEqual(c.post("/admin/recuperar", data=data).status_code, 302)
+            token = re.search(r'name="csrf" value="([^"]+)', c.get("/admin/recuperar").text)[1]
+            self.assertEqual(c.post("/admin/recuperar", data={**data, "csrf":token}).status_code, 422)
+            token = re.search(r'name="csrf" value="([^"]+)', c.get("/login").text)[1]
+            self.assertEqual(c.post("/login", data=dict(csrf=token, username="responsable", password="correcta-larga-123")).status_code, 401)
+            self.assertEqual(c.post("/login", data=dict(csrf=token, username="responsable", password="nueva-clave-segura-123")).status_code, 302)
+        finally:
+            os.environ.pop("ADMIN_RECOVERY_TOKEN", None)
+
 
 
 def tearDownModule():

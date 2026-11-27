@@ -1,4 +1,5 @@
 import hmac
+import hashlib
 import os
 import re
 import secrets
@@ -8,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from werkzeug.security import check_password_hash, generate_password_hash
-from models import Account, AccountRequest, AppUser, Department, Role, engine, initialize
+from models import Account, AccountRequest, AppUser, Department, Role, UsedRecoveryToken, engine, initialize
 
 app = Flask(__name__, static_folder="assets", static_url_path="/assets", template_folder=".")
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -69,7 +70,8 @@ def login():
                            session_version=user.session_version, csrf=secrets.token_urlsafe(32))
             return redirect(url_for("admin") if user.role == "admin" else url_for("my_requests"))
         error = "Usuario o contraseña incorrectos."
-    return render_template("views/login.html", error=error), 401 if error else 200
+    return render_template("views/login.html", error=error,
+                           recovery_available=bool(os.getenv("ADMIN_RECOVERY_TOKEN"))), 401 if error else 200
 
 @app.route("/admin/configurar", methods=["GET", "POST"])
 def setup_admin():
@@ -107,6 +109,38 @@ def setup_admin():
                 g.db.rollback()
                 errors.append("La configuración inicial ya fue completada.")
     return render_template("views/setup.html", errors=errors, required_token=required_token), 422 if errors else 200
+
+@app.route("/admin/recuperar", methods=["GET", "POST"])
+def recover_admin():
+    # El dueño del despliegue obtiene este token de Render. Cada valor sirve una sola vez.
+    recovery_token = os.getenv("ADMIN_RECOVERY_TOKEN", "")
+    if not recovery_token:
+        abort(404)
+    fingerprint = hashlib.sha256(recovery_token.encode()).hexdigest()
+    errors = []
+    if request.method == "POST":
+        username = request.form.get("username", "").strip().lower()
+        user = g.db.get(AppUser, username)
+        password = request.form.get("password", "")
+        valid_token = hmac.compare_digest(request.form.get("recovery_token", ""), recovery_token)
+        if not valid_token or not user or user.role != "admin" or g.db.get(UsedRecoveryToken, fingerprint):
+            errors.append("Datos de recuperación incorrectos o token ya utilizado.")
+        if not 12 <= len(password) <= 128:
+            errors.append("La nueva contraseña debe tener entre 12 y 128 caracteres.")
+        if password != request.form.get("confirm_password", ""):
+            errors.append("Las contraseñas no coinciden.")
+        if not errors:
+            user.password_hash = generate_password_hash(password)
+            user.session_version += 1
+            g.db.add(UsedRecoveryToken(fingerprint=fingerprint))
+            try:
+                g.db.commit()
+                session.clear()
+                return redirect(url_for("login"))
+            except IntegrityError:
+                g.db.rollback()
+                errors.append("El token ya fue utilizado.")
+    return render_template("views/recover.html", errors=errors), 422 if errors else 200
 
 @app.route("/credenciales", methods=["GET", "POST"])
 @app.route("/admin/credenciales", methods=["GET", "POST"])

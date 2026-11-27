@@ -61,6 +61,10 @@ class AppUser(Base):
     role = Column(String(12), nullable=False)  # admin o lector
     session_version = Column(Integer, nullable=False, default=1)
 
+class UsedRecoveryToken(Base):
+    __tablename__ = "used_recovery_tokens"
+    fingerprint = Column(String(64), primary_key=True)
+
 class AccountRequest(Base):
     __tablename__ = "account_requests"
     id = Column(Integer, primary_key=True)

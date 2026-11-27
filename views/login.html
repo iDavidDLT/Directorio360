@@ -13,4 +13,5 @@
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <button class="primary">Entrar</button>
 </form>
+{% if recovery_available %}<p class="help-link"><a href="/admin/recuperar">Olvidé la contraseña de administrador</a></p>{% endif %}
 {% endblock %}

@@ -19,5 +19,7 @@ services:
           property: connectionString
       - key: ADMIN_SETUP_TOKEN
         generateValue: true
+      - key: ADMIN_RECOVERY_TOKEN
+        generateValue: true
       - key: SECRET_KEY
         generateValue: true
