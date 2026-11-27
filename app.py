@@ -30,7 +30,9 @@ def close_session(error):
 def protected(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
-        if not session.get("admin") or not g.db.get(Administrator, session.get("admin_username")):
+        administrator = g.db.get(Administrator, session.get("admin_username")) if session.get("admin") else None
+        if not administrator or session.get("session_version") != administrator.session_version:
+            session.clear()
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapper
@@ -51,15 +53,55 @@ def evaluation_api(username):
 
 @app.route("/admin/login", methods=["GET","POST"])
 def login():
+    if not g.db.scalar(select(Administrator.username).limit(1)):
+        return redirect(url_for("setup_admin"))
     error = None
     if request.method == "POST":
         administrator = g.db.get(Administrator, request.form.get("username", ""))
         if administrator and check_password_hash(administrator.password_hash, request.form.get("password", "")):
             session.clear()
-            session.update(admin=True, admin_username=administrator.username, csrf=secrets.token_urlsafe(32))
+            session.update(admin=True, admin_username=administrator.username,
+                           session_version=administrator.session_version, csrf=secrets.token_urlsafe(32))
             return redirect(url_for("admin"))
         error = "Usuario o contraseña incorrectos."
     return render_template("views/login.html", error=error), 401 if error else 200
+
+@app.route("/admin/configurar", methods=["GET", "POST"])
+def setup_admin():
+    # La instalación inicial se cierra definitivamente al crear el primer administrador.
+    if g.db.scalar(select(Administrator.username).limit(1)):
+        abort(404)
+
+    required_token = bool(os.getenv("RENDER"))
+    setup_token = os.getenv("ADMIN_SETUP_TOKEN", "")
+    if required_token and not setup_token:
+        abort(503)
+
+    errors = []
+    if request.method == "POST":
+        username = request.form.get("username", "").strip().lower()
+        new_password = request.form.get("password", "")
+        if required_token and not hmac.compare_digest(request.form.get("setup_token", ""), setup_token):
+            errors.append("Token de instalación incorrecto.")
+        if not re.fullmatch(r"[a-z][a-z0-9._-]{2,31}", username):
+            errors.append("El usuario debe tener entre 3 y 32 caracteres válidos.")
+        if not 12 <= len(new_password) <= 128:
+            errors.append("La contraseña debe tener entre 12 y 128 caracteres.")
+        if new_password != request.form.get("confirm_password", ""):
+            errors.append("Las contraseñas no coinciden.")
+        if not errors:
+            administrator = Administrator(username=username, password_hash=generate_password_hash(new_password))
+            g.db.add(administrator)
+            try:
+                g.db.commit()
+                session.clear()
+                session.update(admin=True, admin_username=username,
+                               session_version=administrator.session_version, csrf=secrets.token_urlsafe(32))
+                return redirect(url_for("admin"))
+            except IntegrityError:
+                g.db.rollback()
+                errors.append("La configuración inicial ya fue completada.")
+    return render_template("views/setup.html", errors=errors, required_token=required_token), 422 if errors else 200
 
 @app.route("/admin/credenciales", methods=["GET", "POST"])
 @protected
@@ -84,6 +126,7 @@ def credentials():
             administrator.username = new_username
             if new_password:
                 administrator.password_hash = generate_password_hash(new_password)
+            administrator.session_version += 1
             g.db.commit()
             session.clear()
             return redirect(url_for("login"))
@@ -156,8 +199,5 @@ def delete(username):
 
 if __name__ == "__main__":
     from waitress import serve
-    with Session(engine) as db:
-        if not db.scalar(select(Administrator.username).limit(1)):
-            raise SystemExit("Define ADMIN_PASSWORD para crear el administrador inicial.")
     serve(app, host="0.0.0.0" if os.getenv("RENDER") else "127.0.0.1", port=int(os.getenv("PORT",4173)))
 

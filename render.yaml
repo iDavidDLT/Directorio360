@@ -17,9 +17,7 @@ services:
         fromDatabase:
           name: directorio360-db
           property: connectionString
-      - key: ADMIN_PASSWORD
+      - key: ADMIN_SETUP_TOKEN
         generateValue: true
-      - key: ADMIN_USERNAME
-        value: admin
       - key: SECRET_KEY
         generateValue: true

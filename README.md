@@ -11,13 +11,10 @@ Requiere Python 3.12 o posterior. En Windows, desde la raíz:
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-$env:ADMIN_USERNAME = 'admin'
-$initial = Read-Host 'Contraseña inicial del administrador (mínimo 12 caracteres)' -AsSecureString
-$env:ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $initial).Password
 .\.venv\Scripts\python app.py
 ```
 
-Abre http://127.0.0.1:4173 y entra en **Administrar cuentas** con el usuario `admin` y la contraseña inicial que elegiste. El primer inicio crea las tablas, una cuenta administrativa con el hash de la contraseña y seis ejemplos. Después puedes cambiar usuario y contraseña en **Credenciales**. Para los siguientes inicios basta con `.\.venv\Scripts\python app.py`; la contraseña inicial del entorno ya no sustituye la guardada en la base.
+Abre http://127.0.0.1:4173 y pulsa **Administración**. En el primer inicio aparece **Crear administrador**: elige un usuario y una contraseña de al menos 12 caracteres. La aplicación guarda solo el hash de la contraseña y cierra esa pantalla de configuración. En los siguientes inicios ejecuta `.\.venv\Scripts\python app.py` y entra con las credenciales que creaste. Puedes cambiarlas después en **Credenciales**.
 
 SQLite conserva los datos locales en `directorio.sqlite`. En Render se usa PostgreSQL externo mediante `DATABASE_URL`; la base no está integrada en el repositorio. Define `SECRET_KEY` para conservar sesiones entre reinicios.
 
@@ -41,6 +38,6 @@ La interfaz usa HTML, CSS y JavaScript sencillos servidos por Flask. No requiere
 
 ## Despliegue
 
-El Blueprint `render.yaml` vincula el servicio web y la base PostgreSQL en el plan gratuito de Render. `ADMIN_PASSWORD` es solo la contraseña inicial para crear el administrador la primera vez; después se usa el hash guardado en PostgreSQL. No uses `admin/admin` ni subas contraseñas al repositorio. El panel público usa exclusivamente datos académicos ficticios. La base gratuita actual caduca el **5 de diciembre de 2026** según Render. El servicio puede tardar en despertar después de un período sin visitas. El comando de inicio es `python app.py`.
+El Blueprint `render.yaml` vincula el servicio web y la base PostgreSQL en el plan gratuito de Render. Para una instalación nueva en Render, abre **Administración** y completa **Crear administrador** con el valor de `ADMIN_SETUP_TOKEN` que Render genera en *Environment*. Ese token se exige solo en la nube y deja de servir para crear cuentas cuando ya existe un administrador. No uses `admin/admin` ni subas contraseñas al repositorio. La instalación actual conserva su administrador existente en PostgreSQL; el cambio no altera su contraseña. El panel público usa exclusivamente datos académicos ficticios. La base gratuita actual caduca el **5 de diciembre de 2026** según Render. El servicio puede tardar en despertar después de un período sin visitas. El comando de inicio es `python app.py`.
 
 Ejecuta `python -m unittest discover -s tests` para probar la integración con una base temporal. Se verificaron el despliegue, el login y los selectores dependientes en el navegador.

@@ -5,16 +5,37 @@ import unittest
 from pathlib import Path
 
 temp = tempfile.TemporaryDirectory()
-os.environ.update(DATABASE_URL="sqlite:///" + str(Path(temp.name) / "test.sqlite"), ADMIN_PASSWORD="test-only")
+os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(temp.name) / "test.sqlite")
 from app import app
 
 class DirectoryTest(unittest.TestCase):
+    def test_0_first_admin_setup_requires_token_in_cloud(self):
+        c = app.test_client()
+        self.assertEqual(c.get("/admin/login").status_code, 302)
+        os.environ["RENDER"] = "true"
+        os.environ["ADMIN_SETUP_TOKEN"] = "token-de-prueba"
+        try:
+            form = c.get("/admin/configurar")
+            self.assertIn("Token de instalación", form.text)
+            token = re.search(r'name="csrf" value="([^"]+)', form.text)[1]
+            data = dict(csrf=token, setup_token="incorrecto", username="admin",
+                        password="clave-segura-1234", confirm_password="clave-segura-1234")
+            self.assertEqual(c.post("/admin/configurar", data=data).status_code, 422)
+            self.assertEqual(c.post("/admin/configurar", data={**data, "setup_token": "token-de-prueba",
+                                                             "password": "corta", "confirm_password": "corta"}).status_code, 422)
+            self.assertEqual(c.post("/admin/configurar", data={**data, "setup_token": "token-de-prueba"}).status_code, 302)
+            self.assertEqual(c.get("/admin").status_code, 200)
+            self.assertEqual(c.get("/admin/configurar").status_code, 404)
+        finally:
+            os.environ.pop("RENDER", None)
+            os.environ.pop("ADMIN_SETUP_TOKEN", None)
+
     def test_admin_feeds_comparator_and_rejects_invalid_writes(self):
         c = app.test_client()
         self.assertEqual(c.get("/admin").status_code, 302)
         token = re.search(rb'name="csrf" value="([^"]+)', c.get("/admin/login").data)[1].decode()
-        self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="wrong", password="test-only")).status_code, 401)
-        self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="admin", password="test-only")).status_code, 302)
+        self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="wrong", password="clave-segura-1234")).status_code, 401)
+        self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="admin", password="clave-segura-1234")).status_code, 302)
         form = c.get("/admin/nueva").text
         token = re.search(r'name="csrf" value="([^"]+)', form)[1]
         data = dict(csrf=token, username="Prueba", name="Persona Prueba", department="1", role="1",
@@ -40,13 +61,17 @@ class DirectoryTest(unittest.TestCase):
     def test_z_admin_can_change_username_and_hashed_password(self):
         c = app.test_client()
         token = re.search(rb'name="csrf" value="([^"]+)', c.get("/admin/login").data)[1].decode()
-        c.post("/admin/login", data=dict(csrf=token, username="admin", password="test-only"))
+        c.post("/admin/login", data=dict(csrf=token, username="admin", password="clave-segura-1234"))
+        other = app.test_client()
+        other_token = re.search(rb'name="csrf" value="([^"]+)', other.get("/admin/login").data)[1].decode()
+        other.post("/admin/login", data=dict(csrf=other_token, username="admin", password="clave-segura-1234"))
         token = re.search(r'name="csrf" value="([^"]+)', c.get("/admin/credenciales").text)[1]
         self.assertEqual(c.post("/admin/credenciales", data=dict(csrf=token, username="responsable", current_password="wrong", new_password="correcta-larga-123", confirm_password="correcta-larga-123")).status_code, 422)
-        self.assertEqual(c.post("/admin/credenciales", data=dict(csrf=token, username="responsable", current_password="test-only", new_password="correcta-larga-123", confirm_password="correcta-larga-123")).status_code, 302)
+        self.assertEqual(c.post("/admin/credenciales", data=dict(csrf=token, username="responsable", current_password="clave-segura-1234", new_password="correcta-larga-123", confirm_password="correcta-larga-123")).status_code, 302)
         self.assertEqual(c.get("/admin").status_code, 302)
+        self.assertEqual(other.get("/admin").status_code, 302)
         token = re.search(rb'name="csrf" value="([^"]+)', c.get("/admin/login").data)[1].decode()
-        self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="admin", password="test-only")).status_code, 401)
+        self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="admin", password="clave-segura-1234")).status_code, 401)
         self.assertEqual(c.post("/admin/login", data=dict(csrf=token, username="responsable", password="correcta-larga-123")).status_code, 302)
 
 

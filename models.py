@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 from sqlalchemy import Column, ForeignKey, Integer, String, Boolean, create_engine, select, event, inspect, text
 from sqlalchemy.orm import declarative_base, Session, relationship
-from werkzeug.security import generate_password_hash
 
 ROOT = Path(__file__).parent
 url = os.environ.get("DATABASE_URL", "sqlite:///" + str(ROOT / "directorio.sqlite"))
@@ -51,6 +50,7 @@ class Administrator(Base):
     __tablename__ = "administrators"
     username = Column(String(32), primary_key=True)
     password_hash = Column(String(255), nullable=False)
+    session_version = Column(Integer, nullable=False, default=1)
 
 def evaluate_account(account):
     """Compara la cuenta con su perfil y devuelve diferencias y nivel de riesgo."""
@@ -87,10 +87,10 @@ def initialize():
     if "area_member" not in {column["name"] for column in inspect(engine).get_columns("accounts")}:
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE accounts ADD COLUMN area_member BOOLEAN NOT NULL DEFAULT TRUE"))
+    if "session_version" not in {column["name"] for column in inspect(engine).get_columns("administrators")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE administrators ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1"))
     with Session(engine) as db, db.begin():
-        if not db.scalar(select(Administrator.username).limit(1)) and os.environ.get("ADMIN_PASSWORD"):
-            db.add(Administrator(username=os.environ.get("ADMIN_USERNAME", "admin"),
-                                 password_hash=generate_password_hash(os.environ["ADMIN_PASSWORD"])))
         if db.scalar(select(Department.id).limit(1)):
             return
         departments, roles = {}, {}
