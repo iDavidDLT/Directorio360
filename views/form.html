@@ -1,4 +1,68 @@
-{% extends "views/base.html" %}{% block content %}<h1>{{ 'Editar cuenta' if editing else 'Nueva cuenta' }}</h1><form class="card" method="post"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% for e in errors %}<p role="alert">{{ e }}</p>{% endfor %}
-<fieldset><legend>Identidad y perfil esperado</legend><div class="grid"><label>Usuario de directorio<input name="username" value="{{ values.username }}" required {{ 'readonly' if editing }}></label><label>Nombre completo<input name="name" value="{{ values.name }}" maxlength="80" required></label><label>Departamento<select id="department" name="department" required><option value="">Escoge un departamento</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if values.department == d.id|string }}>{{ d.name }}</option>{% endfor %}</select></label><label>Cargo<select id="role" name="role" required></select></label></div></fieldset>
-<fieldset><legend>Datos observados en el directorio</legend><div class="grid"><label>Departamento observado<input name="actual_area" value="{{ values.actual_area }}" required maxlength="80"></label><label>Cargo observado<input name="actual_title" value="{{ values.actual_title }}" required maxlength="80"></label></div><label class="check"><input type="checkbox" name="area_member" {{ 'checked' if values.get('area_member') }}>Miembro del grupo del departamento seleccionado</label>{% for key,label in [('enabled','Cuenta habilitada'),('member','Miembro de GRP_AccesoPortal'),('extra','Miembro de GRP_Reportes')] %}<label class="check"><input type="checkbox" name="{{ key }}" {{ 'checked' if values.get(key) }}>{{ label }}</label>{% endfor %}</fieldset><button class="primary">Guardar cuenta</button> <a href="/admin">Cancelar</a></form>
-<script>const roles={{ roles|tojson }}; const department=document.querySelector('#department'),role=document.querySelector('#role');function loadRoles(value){role.replaceChildren(new Option('Escoge un cargo',''));for(const r of roles.filter(r=>String(r.department)===department.value)){role.add(new Option(r.name,r.id,false,String(r.id)===value));}role.disabled=!department.value;}department.addEventListener('change',()=>loadRoles(''));loadRoles({{ values.get('role','')|tojson }});</script>{% endblock %}
+{% extends "views/base.html" %}
+{% block content %}
+<h1>{{ 'Editar cuenta' if editing else 'Nueva cuenta' }}</h1>
+
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}
+
+  <fieldset>
+    <legend>Identidad y perfil esperado</legend>
+    <div class="grid">
+      <label>Usuario de directorio
+        <input name="username" value="{{ values.username }}" required {{ 'readonly' if editing }}>
+      </label>
+      <label>Nombre completo
+        <input name="name" value="{{ values.name }}" maxlength="80" required>
+      </label>
+      <label>Departamento
+        <select id="department" name="department" required>
+          <option value="">Escoge un departamento</option>
+          {% for department in departments %}
+          <option value="{{ department.id }}" {{ 'selected' if values.department == department.id|string }}>{{ department.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Cargo
+        <select id="role" name="role" required></select>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Datos observados en el directorio</legend>
+    <div class="grid">
+      <label>Departamento observado
+        <input name="actual_area" value="{{ values.actual_area }}" maxlength="80" required>
+      </label>
+      <label>Cargo observado
+        <input name="actual_title" value="{{ values.actual_title }}" maxlength="80" required>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" name="area_member" {{ 'checked' if values.get('area_member') }}> Miembro del grupo del departamento seleccionado</label>
+    <label class="check"><input type="checkbox" name="enabled" {{ 'checked' if values.get('enabled') }}> Cuenta habilitada</label>
+    <label class="check"><input type="checkbox" name="member" {{ 'checked' if values.get('member') }}> Miembro de GRP_AccesoPortal</label>
+    <label class="check"><input type="checkbox" name="extra" {{ 'checked' if values.get('extra') }}> Miembro de GRP_Reportes</label>
+  </fieldset>
+
+  <button class="primary">Guardar cuenta</button>
+  <a href="/admin">Cancelar</a>
+</form>
+
+<script>
+  const roles = {{ roles|tojson }};
+  const department = document.querySelector('#department');
+  const role = document.querySelector('#role');
+
+  function updateRoles(selectedRole = '') {
+    role.replaceChildren(new Option('Escoge un cargo', ''));
+    for (const item of roles.filter(item => String(item.department) === department.value)) {
+      role.add(new Option(item.name, item.id, false, String(item.id) === selectedRole));
+    }
+    role.disabled = !department.value;
+  }
+
+  department.addEventListener('change', () => updateRoles());
+  updateRoles({{ values.get('role', '')|tojson }});
+</script>
+{% endblock %}

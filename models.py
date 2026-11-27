@@ -45,10 +45,7 @@ class Account(Base):
     def comparison(self):
         department = self.role.department
         return dict(id=self.username, name=self.name, initials="".join(w[0] for w in self.name.split()[:2]).upper(),
-                    area=department.name, version=department.version, title=self.role.name,
-                    actualTitle=self.actual_title, actualArea=self.actual_area, enabled=self.enabled,
-                    group=department.group, areaMember=self.area_member, member=self.member, extra=self.extra,
-                    evaluation=evaluate_account(self))
+                    area=department.name, version=department.version, evaluation=evaluate_account(self))
 
 class Administrator(Base):
     __tablename__ = "administrators"
@@ -56,7 +53,7 @@ class Administrator(Base):
     password_hash = Column(String(255), nullable=False)
 
 def evaluate_account(account):
-    """Evaluate observed identity state against the chosen organizational profile."""
+    """Compara la cuenta con su perfil y devuelve diferencias y nivel de riesgo."""
     department = account.role.department
     checks = [
         ("department", "Departamento", department.name, account.actual_area, "media", "El departamento observado no corresponde al perfil."),
@@ -66,16 +63,21 @@ def evaluate_account(account):
         ("access-group", "GRP_AccesoPortal", "Miembro", "Miembro" if account.member else "No miembro", "media", "Falta el acceso al portal requerido por el perfil."),
         ("extra-group", "GRP_Reportes", "No miembro", "Miembro" if account.extra else "No miembro", "alta", "Existe un permiso de reportes no autorizado por el perfil."),
     ]
-    rows = [dict(id=key, name=name, expected=expected, observed=observed,
-                 matches=expected == observed, severity=None if expected == observed else severity,
-                 reason=None if expected == observed else reason, group=key.endswith("group"))
-            for key, name, expected, observed, severity, reason in checks]
+    rows = []
+    risk = "sin riesgo"
+    risk_order = {"sin riesgo": 0, "media": 1, "alta": 2, "crítica": 3}
+    for key, name, expected, observed, severity, reason in checks:
+        matches = expected == observed
+        rows.append(dict(id=key, name=name, expected=expected, observed=observed,
+                         matches=matches, severity=None if matches else severity,
+                         reason=None if matches else reason))
+        if not matches and risk_order[severity] > risk_order[risk]:
+            risk = severity
+
     alerts = []
     if not account.enabled and (account.member or account.area_member or account.extra):
         alerts.append(dict(severity="crítica", reason="Cuenta deshabilitada con membresías activas: revisar y retirar accesos residuales."))
-    ranks = {"sin riesgo": 0, "media": 1, "alta": 2, "crítica": 3}
-    risk = max(["sin riesgo"] + [row["severity"] for row in rows if row["severity"]] +
-               [alert["severity"] for alert in alerts], key=ranks.get)
+        risk = "crítica"
     return dict(rows=rows, alerts=alerts, risk=risk,
                 differences=sum(not row["matches"] for row in rows))
 

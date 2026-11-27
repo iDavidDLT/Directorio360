@@ -17,18 +17,18 @@ $env:ADMIN_PASSWORD = [Net.NetworkCredential]::new('', $initial).Password
 .\.venv\Scripts\python app.py
 ```
 
-Abre http://127.0.0.1:4173 y entra en **Administrar cuentas** con el usuario `admin` y la contraseña inicial que elegiste. El primer inicio crea las tablas, una cuenta administrativa con el hash de la contraseña y seis ejemplos. Después puedes cambiar usuario y contraseña en **Credenciales**. Para los siguientes inicios basta con `.\.venv\Scripts\python app.py`; la contraseña inicial del entorno ya no sustituye la guardada en la base. El antiguo `iniciar.bat` se eliminó porque ocultaba este proceso y no es necesario para ejecutar Python desde el terminal de Visual Studio Code.
+Abre http://127.0.0.1:4173 y entra en **Administrar cuentas** con el usuario `admin` y la contraseña inicial que elegiste. El primer inicio crea las tablas, una cuenta administrativa con el hash de la contraseña y seis ejemplos. Después puedes cambiar usuario y contraseña en **Credenciales**. Para los siguientes inicios basta con `.\.venv\Scripts\python app.py`; la contraseña inicial del entorno ya no sustituye la guardada en la base.
 
 SQLite conserva los datos locales en `directorio.sqlite`. En Render se usa PostgreSQL externo mediante `DATABASE_URL`; la base no está integrada en el repositorio. Define `SECRET_KEY` para conservar sesiones entre reinicios.
 
-La interfaz es HTML, CSS y JavaScript estáticos servidos por Flask. No requiere Node, npm, Sass ni un paso de compilación para ejecutarse; `assets/css/main.css` es la hoja de estilos fuente.
+La interfaz usa HTML, CSS y JavaScript sencillos servidos por Flask. No requiere React, TypeScript, Node, npm ni compilación. `assets/js/app.js` muestra la evaluación que envía Python; las reglas del negocio están solo en `models.py`.
 
 ## Cómo comprobar la consigna
 
 1. Crea una cuenta y selecciona **Finanzas**. El selector de cargos carga los perfiles financieros. Cambia a **Tecnología** y selecciona **Analista de sistemas**.
 2. Registra **Soporte** como departamento observado y desmarca el grupo del departamento. Guarda y busca la cuenta en el comparador. Las filas Departamento y grupo mostrarán datos observados frente al perfil esperado, con explicación y severidad.
 3. Intenta crear otra cuenta con el mismo usuario, incluso en mayúsculas. El controlador lo normaliza, rechaza el duplicado con HTTP 422 y la llave primaria protege también las escrituras simultáneas. Una petición manipulada con un cargo ajeno al departamento recibe el mismo código antes del guardado.
-4. Deshabilita la cuenta y deja marcada alguna membresía: el riesgo será **crítico** por acceso residual. Edita el dato observado y vuelve al comparador. Eliminar una cuenta también la retira del directorio. La opción **Previsualizar corrección** guarda una vista previa en el navegador; los cambios del administrador se guardan en la base.
+4. Deshabilita la cuenta y deja marcada alguna membresía: el riesgo será **crítico** por acceso residual. Abre **Editar cuenta** desde el comparador, corrige el dato en Administración y vuelve al panel. El cambio se guarda en la base y se vuelve a evaluar. Eliminar una cuenta también la retira del directorio.
 5. Consulta `GET /api/cuentas/<usuario>/evaluacion` para ver la respuesta JSON del núcleo: reglas, diferencias, riesgos y alertas. Prueba cambiar las credenciales administrativas desde el panel y volver a iniciar sesión.
 
 ## Organización MVC
@@ -37,7 +37,7 @@ La interfaz es HTML, CSS y JavaScript estáticos servidos por Flask. No requiere
 |---|---|---|
 | Modelo y núcleo | `models.py`, `data/seed.json` | Departamentos, cargos, cuentas y administrador. Cada cuenta referencia un cargo y cada cargo pertenece a un departamento. `evaluate_account` aplica las reglas de negocio y calcula riesgo. |
 | Controlador | `app.py` | Inicio de sesión con hash, cambio de credenciales, protección CSRF, validaciones, transacciones y API JSON. Sirve el comparador desde la misma base. |
-| Vista | `views/`, `index.html`, `assets/js/app.js` | Formularios, selectores dependientes, listado, comparación y vista previa local. La vista usa la evaluación entregada por el servidor. |
+| Vista | `views/`, `index.html`, `assets/js/app.js` | Formularios, selectores dependientes, listado y comparación. JavaScript solo muestra y filtra resultados calculados en Python. |
 
 ## Despliegue
 
