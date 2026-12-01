@@ -1,9 +1,6 @@
 node_modules/
 *.log
-
 *.sqlite
-__pycache__/
-.venv/
 .env
 
 # Material personal de grabación y entrega

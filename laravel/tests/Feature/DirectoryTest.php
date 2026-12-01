@@ -67,7 +67,8 @@ class DirectoryTest extends TestCase
             'password_confirmation' => 'otra-clave-1234'])->assertNotFound();
         $this->postJson('/api/logout')->assertOk();
         $this->postJson('/api/login', ['username' => 'admin', 'password' => 'incorrecta'])->assertUnauthorized();
-        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'clave-inicial-1234'])->assertOk();
+        $this->postJson('/api/login', ['username' => 'admin', 'password' => 'clave-inicial-1234'])
+            ->assertOk()->assertJsonStructure(['user', 'csrf_token']);
 
         config()->set('directory.recovery_token', 'token-de-prueba-largo');
         try {

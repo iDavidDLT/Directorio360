@@ -37,8 +37,8 @@ export function App() {
 
   async function act(work: () => Promise<unknown>, message: string, next?: Page) {
     setError(''); setNotice('');
-    try { await work(); await reload(); setNotice(message); if (next) setPage(next); }
-    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la operación.'); }
+    try { await work(); await reload(); setNotice(message); if (next) setPage(next); return true; }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la operación.'); return false; }
   }
   const user = data?.user;
   const admin = user?.role === 'admin';
@@ -64,25 +64,25 @@ export function App() {
     {!data ? <main className="container py-5">Cargando Directorio360…</main> : <main>
       {page === 'overview' && <Comparison accounts={data.accounts} canEdit={admin} onEdit={account => { setEditing(account); setNewAccount(false); setPage('accounts'); }} />}
       {page === 'access' && <AuthCard mode={authMode} onMode={setAuthMode}
-        onLogin={(username, password) => act(() => directoryApi.login(username, password), 'Sesión iniciada.', 'overview')}
-        onSetup={(username, password, token) => act(() => directoryApi.setup(username, password, token), 'Administrador creado.', 'overview')}
-        onRecover={(token, password) => act(() => directoryApi.recover(token, password), 'Contraseña actualizada. Entra con la nueva.', 'access')} />}
+        onLogin={async (username, password) => { await act(() => directoryApi.login(username, password), 'Sesión iniciada.', 'overview'); }}
+        onSetup={async (username, password, token) => { await act(() => directoryApi.setup(username, password, token), 'Administrador creado.', 'overview'); }}
+        onRecover={async (token, password) => { if (await act(() => directoryApi.recover(token, password), 'Contraseña actualizada. Entra con la nueva.', 'access')) setAuthMode('login'); }} />}
 
       {page === 'accounts' && admin && <div className="container workspace"><div className="section-title"><div><span className="eyebrow dark">ADMINISTRACIÓN</span><h1>Cuentas del directorio</h1></div><button className="btn btn-primary" onClick={() => { setEditing(null); setNewAccount(true); }}>Nueva cuenta</button></div>
         <div className="card p-3 table-responsive"><table className="table align-middle mb-0"><thead><tr><th>Cuenta</th><th>Área</th><th>Riesgo</th><th>Acciones</th></tr></thead><tbody>{data.accounts.map(account => <tr key={account.id}><td><strong>{account.name}</strong><small>{account.id}</small></td><td>{account.area}</td><td className="text-capitalize">{account.evaluation.risk}</td><td><button className="btn btn-sm btn-outline-primary me-2" onClick={() => { setEditing(account); setNewAccount(false); }}>Editar</button><button className="btn btn-sm btn-outline-danger" onClick={() => { if (window.confirm(`¿Eliminar ${account.id}?`)) void act(() => adminApi.deleteAccount(account.id), 'Cuenta eliminada.'); }}>Eliminar</button></td></tr>)}</tbody></table></div>
         {(editing || newAccount) && <AccountForm key={editing?.id ?? 'new'} account={editing} departments={data.departments} roles={data.roles}
-          onSave={async (values, username) => { await act(() => adminApi.saveAccount(values, username), 'Cuenta guardada.'); setEditing(null); setNewAccount(false); }}
+          onSave={async (values, username) => { if (await act(() => adminApi.saveAccount(values, username), 'Cuenta guardada.')) { setEditing(null); setNewAccount(false); } }}
           onCancel={() => { setEditing(null); setNewAccount(false); }} />}
       </div>}
 
       {page === 'requests' && (admin || reader) && <div className="container workspace"><RequestList items={requests} admin={admin}
-        onApprove={id => act(() => adminApi.approve(id), 'Solicitud aprobada.')}
-        onReject={(id, note) => act(() => adminApi.reject(id, note), 'Solicitud rechazada.')} /></div>}
+        onApprove={async id => { await act(() => adminApi.approve(id), 'Solicitud aprobada.'); }}
+        onReject={async (id, note) => { await act(() => adminApi.reject(id, note), 'Solicitud rechazada.'); }} /></div>}
       {page === 'new-request' && reader && <div className="container workspace"><NewRequest departments={data.departments} roles={data.roles}
-        onSubmit={values => act(() => directoryApi.request(values), 'Solicitud enviada.', 'requests')} /></div>}
+        onSubmit={async values => { await act(() => directoryApi.request(values), 'Solicitud enviada.', 'requests'); }} /></div>}
 
       {page === 'users' && admin && <div className="container workspace"><div className="section-title"><div><span className="eyebrow dark">ACCESOS</span><h1>Usuarios lectores</h1></div></div>
-        <form className="card p-4 mb-4" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); void act(() => adminApi.createUser(String(form.get('username')), String(form.get('password'))), 'Lector creado.'); event.currentTarget.reset(); }}>
+        <form className="card p-4 mb-4" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const element = event.currentTarget; const form = new FormData(element); void act(() => adminApi.createUser(String(form.get('username')), String(form.get('password'))), 'Lector creado.').then(ok => { if (ok) element.reset(); }); }}>
           <h2>Crear lector</h2><div className="row g-3"><div className="col-md-6"><label className="form-label">Usuario<input className="form-control" name="username" required minLength={3} maxLength={32} /></label></div><div className="col-md-6"><label className="form-label">Contraseña inicial<input className="form-control" type="password" name="password" required minLength={12} /></label></div></div><button className="btn btn-primary mt-3">Crear lector</button>
         </form><div className="card p-4"><h2>Lectores registrados</h2>{users.length ? users.map(item => <div key={item.username} className="reader-row"><strong>{item.username}</strong><input className="form-control" type="password" placeholder="Nueva contraseña (mínimo 12)" aria-label={`Nueva contraseña de ${item.username}`} value={resetPasswords[item.username] ?? ''} onChange={e => setResetPasswords({ ...resetPasswords, [item.username]: e.target.value })} /><button className="btn btn-sm btn-outline-primary" onClick={() => void act(() => adminApi.resetUser(item.username, resetPasswords[item.username] ?? ''), 'Contraseña del lector actualizada.')}>Restablecer</button></div>) : <p>No hay lectores todavía.</p>}</div>
       </div>}

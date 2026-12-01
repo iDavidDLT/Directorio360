@@ -3,7 +3,7 @@ import type { AccountRequest, DirectoryData, User } from './types';
 type Constructor<T = object> = new (...args: any[]) => T;
 
 class ApiBase {
-  protected csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+  protected get csrf() { return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? ''; }
 }
 
 // Mixin de TypeScript: comparte el manejo de JSON, CSRF y errores entre clientes de API.
@@ -21,6 +21,9 @@ function WithJsonRequests<TBase extends Constructor<ApiBase>>(Base: TBase) {
       if (!response.ok) {
         const firstError = Object.values(result.errors ?? {})[0] as string[] | undefined;
         throw new Error(firstError?.[0] ?? result.message ?? 'La operación falló.');
+      }
+      if (result.csrf_token) {
+        document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.setAttribute('content', result.csrf_token);
       }
       return result as T;
     }

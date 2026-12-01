@@ -23,7 +23,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('session_version', $user->session_version);
 
-        return response()->json(['user' => $user->only(['username', 'role'])]);
+        return response()->json(['user' => $user->only(['username', 'role']), 'csrf_token' => csrf_token()]);
     }
 
     public function logout(Request $request): JsonResponse
@@ -54,7 +54,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('session_version', 1);
 
-        return response()->json(['user' => $user->only(['username', 'role'])], 201);
+        return response()->json(['user' => $user->only(['username', 'role']), 'csrf_token' => csrf_token()], 201);
     }
 
     public function recover(Request $request): JsonResponse
