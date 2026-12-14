@@ -22,6 +22,28 @@ export function App() {
   const [error, setError] = useState('');
   const [resetPasswords, setResetPasswords] = useState<Record<string, string>>({});
 
+  const [sync, setSync] = useState('Actualización cada 10 s');
+  useEffect(() => {
+    if (page !== 'overview' || !data) return;
+    let stopped = false;
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const next = await directoryApi.data();
+        if (!stopped) {
+          setData(next);
+          setSync('Cada 10 s · Última consulta ' + new Date().toLocaleTimeString());
+        }
+      } catch {
+        if (!stopped) setSync('Sin conexión · Se muestran los últimos datos disponibles');
+      } finally { pending = false; }
+    }
+    const timer = window.setInterval(refresh, 10000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [page, !!data]);
+
   async function reload() {
     const current = await directoryApi.data();
     setData(current);
@@ -62,7 +84,7 @@ export function App() {
 
     {(error || notice) && <div className="container mt-3">{error && <div role="alert" className="alert alert-danger">{error}</div>}{notice && <div role="status" className="alert alert-success">{notice}</div>}</div>}
     {!data ? <main className="container py-5">Cargando Directorio360…</main> : <main>
-      {page === 'overview' && <Comparison accounts={data.accounts} canEdit={admin} onEdit={account => { setEditing(account); setNewAccount(false); setPage('accounts'); }} />}
+      {page === 'overview' && <Comparison sync={sync} accounts={data.accounts} canEdit={admin} onEdit={account => { setEditing(account); setNewAccount(false); setPage('accounts'); requestAnimationFrame(() => document.querySelector('main form')?.scrollIntoView()); }} />}
       {page === 'access' && <AuthCard mode={authMode} onMode={setAuthMode}
         onLogin={async (username, password) => { await act(() => directoryApi.login(username, password), 'Sesión iniciada.', 'overview'); }}
         onSetup={async (username, password, token) => { await act(() => directoryApi.setup(username, password, token), 'Administrador creado.', 'overview'); }}
@@ -71,7 +93,7 @@ export function App() {
       {page === 'accounts' && admin && <div className="container workspace"><div className="section-title"><div><span className="eyebrow dark">ADMINISTRACIÓN</span><h1>Cuentas del directorio</h1></div><button className="btn btn-primary" onClick={() => { setEditing(null); setNewAccount(true); }}>Nueva cuenta</button></div>
         <div className="card p-3 table-responsive"><table className="table align-middle mb-0"><thead><tr><th>Cuenta</th><th>Área</th><th>Riesgo</th><th>Acciones</th></tr></thead><tbody>{data.accounts.map(account => <tr key={account.id}><td><strong>{account.name}</strong><small>{account.id}</small></td><td>{account.area}</td><td className="text-capitalize">{account.evaluation.risk}</td><td><button className="btn btn-sm btn-outline-primary me-2" onClick={() => { setEditing(account); setNewAccount(false); }}>Editar</button><button className="btn btn-sm btn-outline-danger" onClick={() => { if (window.confirm(`¿Eliminar ${account.id}?`)) void act(() => adminApi.deleteAccount(account.id), 'Cuenta eliminada.'); }}>Eliminar</button></td></tr>)}</tbody></table></div>
         {(editing || newAccount) && <AccountForm key={editing?.id ?? 'new'} account={editing} departments={data.departments} roles={data.roles}
-          onSave={async (values, username) => { if (await act(() => adminApi.saveAccount(values, username), 'Cuenta guardada.')) { setEditing(null); setNewAccount(false); } }}
+          onSave={async (values, username) => { if (await act(() => adminApi.saveAccount(values, username), 'Cuenta guardada. Diagnóstico actualizado.', 'overview')) { setEditing(null); setNewAccount(false); } }}
           onCancel={() => { setEditing(null); setNewAccount(false); }} />}
       </div>}
 

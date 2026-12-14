@@ -1,8 +1,9 @@
+import { Review, Pair } from './Review';
 import { useState } from 'react';
 import type { Account } from './types';
 
-export function Comparison({ accounts, canEdit, onEdit }: {
-  accounts: Account[]; canEdit: boolean; onEdit: (account: Account) => void;
+export function Comparison({ accounts, canEdit, onEdit, sync }: {
+  sync: string; accounts: Account[]; canEdit: boolean; onEdit: (account: Account) => void;
 }) {
   const [selectedId, setSelectedId] = useState('');
   const [query, setQuery] = useState('');
@@ -25,6 +26,8 @@ export function Comparison({ accounts, canEdit, onEdit }: {
         <div className="col-md-4"><div className="card metric"><small>REQUIEREN REVISIÓN</small><strong>{reviewed}</strong><span>Con al menos una diferencia</span></div></div>
         <div className="col-md-4"><div className="card metric metric-green"><small>CRITERIOS COINCIDENTES</small><strong>{percentage}%</strong><span>De {accounts.length * 6} comprobaciones</span></div></div>
       </div>
+      <Review accounts={accounts} canEdit={canEdit} onEdit={onEdit} sync={sync}/>
+      <Pair accounts={accounts}/>
       {account ? <div className="row g-3">
         <div className="col-lg-8"><section className="card p-4 h-100">
           <div className="d-flex justify-content-between gap-3 flex-wrap align-items-start mb-4">

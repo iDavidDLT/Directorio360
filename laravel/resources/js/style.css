@@ -65,3 +65,5 @@ body{background:#f6f8f4;color:var(--ink);font-family:Inter,system-ui,-apple-syst
 }
 
 
+
+dialog{width:min(920px,95vw);border:0;border-radius:20px;padding:clamp(16px,3vw,36px);color:var(--ink)}dialog::backdrop{background:#092e25ad} td small,th small{display:block} .hero .container.py-5{padding-block:1.4rem!important}
